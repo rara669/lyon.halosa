@@ -1,0 +1,81 @@
+models:
+  - name: stg_meteo__forecast_hourly
+    description: Météo horaire de chaque snapshot Open-Meteo (J-2 → J+7), typée.
+    columns:
+      - name: observed_at
+        description: Heure concernée (UTC).
+        data_tests: [not_null]
+  - name: stg_meteo__archive_hourly
+    description: Historique météo horaire (réanalyse ERA5), typé.
+  - name: stg_meteo__current
+    description: Conditions actuelles de chaque snapshot Open-Meteo.
+  - name: stg_meteo__forecast_daily
+    description: Prévisions quotidiennes de chaque snapshot Open-Meteo.
+  - name: stg_velov__station_status
+    description: État de chaque station Vélo'v à chaque snapshot (toutes les 5 min).
+    columns:
+      - name: station_number
+        data_tests: [not_null]
+  - name: stg_tcl__stops
+    description: Arrêts TCL du dernier référentiel, avec les lignes desservies.
+    columns:
+      - name: stop_id
+        data_tests: [not_null]
+  - name: stg_tcl__line_traces
+    description: Tracés des lignes TCL (un par sens/variante), géométrie PostGIS pour métro/tram.
+  - name: stg_tcl__alerts
+    description: Alertes trafic TCL de chaque snapshot.
+    columns:
+      - name: title
+        data_tests:
+          - not_null: { config: { severity: warn } }
+  - name: stg_tcl__snapshots
+    description: Snapshots d'alertes TCL, y compris ceux sans aucune alerte.
+  - name: stg_tcl__passages
+    description: Prochains passages aux arrêts suivis.
+  - name: stg_geo__zones
+    description: Arrondissements de Lyon et communes de la Métropole (polygones PostGIS).
+  - name: stg_osm__nightlife_venues
+    description: Boîtes de nuit, bars et pubs OpenStreetMap du dernier snapshot.
+  - name: stg_openagenda__events
+    description: Dernière version connue de chaque événement OpenAgenda.
+  - name: stg_tcl__park_rides
+    description: Parcs relais TCL du dernier référentiel.
+  - name: stg_gtfs__routes
+    description: Lignes du GTFS TCL.
+    columns:
+      - name: route_id
+        data_tests: [unique, not_null]
+  - name: stg_gtfs__trips
+    description: Courses du GTFS TCL.
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+  - name: stg_gtfs__stop_times
+    description: Horaires théoriques par arrêt ; departure_s = secondes depuis minuit du jour de service (peut dépasser 86 400).
+  - name: int_gtfs__candidate_dates
+    description: Les 4 prochaines occurrences de chaque jour type (mardi, vendredi, samedi, dimanche).
+  - name: int_gtfs__active_services
+    description: Services GTFS actifs à chaque date candidate et à son lendemain (calendar + calendar_dates).
+  - name: int_gtfs__reference_days
+    description: Jour type retenu = occurrence la plus fournie en courses (écarte fériés, vacances et événements).
+    columns:
+      - name: day_type
+        data_tests: [unique, not_null]
+  - name: int_gtfs__trip_departures
+    description: >
+      Départ au terminus de chaque course d'un jour de référence, en heure de service (4 h → 28 h) :
+      les courses de 0 h à 4 h du lendemain sont rattachées à la nuit du jour de référence.
+  - name: stg_tcl_rt__trip_updates
+    description: Mises à jour d'horaires GTFS-RT (bus-tracker) ; is_next_stop = retard courant de la course.
+  - name: stg_tcl_rt__vehicles
+    description: Positions des véhicules GTFS-RT (bus-tracker).
+  - name: stg_tcl_rt__alerts
+    description: Alertes GTFS-RT (bus-tracker) au format des alertes officielles.
+  - name: int_tcl__alerts
+    description: Alertes des deux sources (officielle Grand Lyon, secours bus-tracker) avec leur origine.
+  - name: int_tcl__alert_source_by_hour
+    description: Source d'alertes retenue pour chaque heure (officielle en priorité).
+    columns:
+      - name: hour
+        data_tests: [unique, not_null]

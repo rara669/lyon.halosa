@@ -1,0 +1,32 @@
+# Configuration de l'instance Dagster (copiée dans $DAGSTER_HOME de l'image).
+
+# Runs, logs d'événements et ticks de schedules stockés dans la base `dagster`
+# du même Postgres (créée par infra/postgres/init/01-init.sh).
+storage:
+  postgres:
+    postgres_db:
+      hostname: { env: POSTGRES_HOST }
+      username: { env: POSTGRES_USER }
+      password: { env: POSTGRES_PASSWORD }
+      db_name: dagster
+      port: 5432
+
+# File d'attente : au plus 2 runs en parallèle (RAM limitée).
+run_coordinator:
+  module: dagster.core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 2
+
+# Avec un run toutes les 2 min, les ticks s'accumulent vite : on les purge.
+retention:
+  schedule:
+    purge_after_days: 7
+  sensor:
+    purge_after_days:
+      skipped: 1
+      failure: 7
+      success: 1
+
+telemetry:
+  enabled: false

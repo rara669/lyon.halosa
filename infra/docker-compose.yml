@@ -1,0 +1,97 @@
+# Lyon Data Platform — stack complète auto-hébergée.
+#
+#   Local : cd infra && cp .env.example .env && docker compose up -d --build
+#           → site http://localhost:3000 · Dagster http://localhost:3001
+#   Prod  : docker compose --profile prod up -d --build   (ajoute Caddy + HTTPS)
+#
+# Budget RAM (VPS 2 Go) : les mem_limit ci-dessous totalisent ~1,7 Go.
+# Surveiller avec `docker stats` et passer le VPS à 4 Go si ça coince.
+
+name: lyon
+
+x-dagster: &dagster
+  build: ../pipelines
+  image: lyon-pipelines:latest
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    # PostgreSQL 17 + PostGIS (jointures spatiales : bar → quartier, arrêt → quartier…)
+    image: postgis/postgis:17-3.5-alpine
+    restart: unless-stopped
+    env_file: .env
+    # Réglages "petite machine" : peu de connexions, petits buffers.
+    command: >
+      postgres
+      -c shared_buffers=128MB
+      -c effective_cache_size=512MB
+      -c work_mem=4MB
+      -c maintenance_work_mem=64MB
+      -c max_connections=40
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432" # accessible seulement depuis la machine (psql, dbt en local)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 384m
+
+  dagster-webserver:
+    <<: *dagster
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/home/workspace.yaml"]
+    ports:
+      - "127.0.0.1:3001:3000"
+    mem_limit: 448m
+
+  # Le daemon déclenche les schedules et exécute les runs (sous-processus) :
+  # c'est lui qui consomme le plus pendant un `dbt build`.
+  dagster-daemon:
+    <<: *dagster
+    command: ["dagster-daemon", "run", "-w", "/opt/dagster/home/workspace.yaml"]
+    mem_limit: 640m
+
+  web:
+    build: ../apps/web
+    image: lyon-web:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://web_reader:${WEB_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    mem_limit: 256m
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - dagster-webserver
+    mem_limit: 64m
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

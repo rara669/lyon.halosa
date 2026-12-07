@@ -1,0 +1,22 @@
+.footer {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+.inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 24px var(--gutter) 32px;
+  display: grid;
+  gap: 6px;
+}
+
+.sources {
+  color: var(--ink-muted);
+}
+
+.sources a {
+  color: inherit;
+}

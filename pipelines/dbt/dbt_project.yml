@@ -1,0 +1,52 @@
+name: lyon
+version: "0.2.0"
+config-version: 2
+profile: lyon
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+# Avant chaque run : PostGIS, fonctions utilitaires et tables brutes.
+# → `dbt build` fonctionne même sur une base vide (CI, premier déploiement).
+on-run-start:
+  - "{{ ensure_platform() }}"
+# Après chaque run : statut de chaque modèle/test historisé dans ops.dbt_results
+# → page /sante du site.
+on-run-end:
+  - "{{ store_dbt_results(results) }}"
+
+seeds:
+  lyon:
+    +schema: marts
+    +meta: { category: meteo }
+
+models:
+  lyon:
+    # silver : vues légères, recalculées à chaque lecture
+    staging:
+      +schema: staging
+      +materialized: view
+      meteo: { +meta: { category: meteo } }
+      velov: { +meta: { category: velov } }
+      tcl: { +meta: { category: tcl } }
+      geo: { +meta: { category: geo } }
+      vie_nocturne: { +meta: { category: vie_nocturne } }
+    # gold : ce que lit le site
+    marts:
+      +schema: marts
+      +materialized: table
+      live:
+        # vues sur le DERNIER snapshot brut : toujours à jour, sans attendre dbt
+        +materialized: view
+        +meta: { category: live }
+      dimensions: { +meta: { category: referentiels } }
+      facts: { +meta: { category: historique } }
+      analyses: { +meta: { category: analyses } }
+    ops:
+      +schema: ops
+      +materialized: view
+      +meta: { category: plateforme }

@@ -1,0 +1,32 @@
+.tile {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 0.9rem;
+  transition: border-color 0.15s ease;
+}
+
+.tile:hover {
+  border-color: var(--ink-muted);
+}
+
+.tile h2 {
+  color: var(--ink);
+  font-size: 1.1rem;
+}
+
+.tables {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.back {
+  font-size: 0.85rem;
+}

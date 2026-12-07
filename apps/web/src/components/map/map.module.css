@@ -1,0 +1,183 @@
+.withLegend {
+  display: grid;
+  grid-template-columns: 1fr 210px;
+  gap: 16px;
+  align-items: start;
+}
+
+.frame,
+.placeholder {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.map,
+.placeholder {
+  height: 440px;
+  width: 100%;
+  background: var(--surface-sunk);
+}
+
+.tall {
+  height: 600px;
+}
+
+.search {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.hint {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.lineKey {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  background: var(--ink-2);
+}
+
+.prIcon {
+  display: grid !important;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--page);
+  font: 600 10px/1 var(--font-sans);
+  border: 2px solid var(--surface);
+}
+
+.legend {
+  display: grid;
+  gap: 12px;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.legend ul {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend li .tabular {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.toggle input {
+  accent-color: var(--series-1);
+}
+
+.legendDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+.popupMuted {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+/* Marqueurs SVG Leaflet : couleurs via CSS (les variables CSS ne marchent
+   pas dans les attributs SVG). Anneau de surface de 2 px autour des points. */
+.stateGood,
+.stateCritical,
+.stateWarning,
+.stateNeutral,
+.series1,
+.series2,
+.series3 {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+  fill-opacity: 0.95;
+}
+
+.stateGood {
+  fill: var(--good);
+  color: var(--good);
+}
+.stateCritical {
+  fill: var(--critical);
+  color: var(--critical);
+}
+.stateWarning {
+  fill: var(--warning);
+  color: var(--warning);
+}
+.stateNeutral {
+  fill: var(--neutral-state);
+  color: var(--neutral-state);
+}
+.series1 {
+  fill: var(--series-1);
+  color: var(--series-1);
+}
+.series2 {
+  fill: var(--series-2);
+  color: var(--series-2);
+}
+.series3 {
+  fill: var(--series-3);
+  color: var(--series-3);
+}
+
+@media (max-width: 760px) {
+  .withLegend {
+    grid-template-columns: 1fr;
+  }
+
+  .map,
+  .placeholder {
+    height: 340px;
+  }
+}
+
+/* Fond de carte atténué : les données passent devant le décor. */
+.tiles {
+  filter: grayscale(0.85) contrast(0.9) brightness(1.05);
+}
+
+@media (prefers-color-scheme: dark) {
+  .tiles {
+    filter: grayscale(1) invert(1) brightness(0.85) contrast(0.85);
+  }
+}
+
+/* Leaflet : popups et contrôles aux couleurs du site */
+.frame :global(.leaflet-popup-content-wrapper),
+.frame :global(.leaflet-popup-tip) {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.frame :global(.leaflet-container) {
+  font-family: var(--font-sans);
+}

@@ -1,0 +1,48 @@
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  font-size: 0.86rem;
+}
+
+.table th,
+.table td {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  font-weight: 500;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.failures {
+  margin-top: 16px;
+  font-size: 0.85rem;
+}
+
+.failures h3 {
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+}
+
+.failures ul,
+.problems {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.failures li {
+  color: var(--ink-2);
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+  margin-left: 14px;
+}

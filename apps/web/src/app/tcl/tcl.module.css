@@ -1,0 +1,136 @@
+.h2 {
+  margin-top: 20px;
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+  scroll-margin-top: 80px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 3.2rem;
+  padding: 2px 8px 2px 6px;
+  border-radius: 4px;
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.swatch {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+}
+
+.alerts {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.alerts li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.more {
+  margin-top: 12px;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker label {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.picker select,
+.picker button {
+  font: inherit;
+  font-size: 0.88rem;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.picker select {
+  max-width: min(100%, 460px);
+}
+
+.picker button {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.picker button:hover {
+  background: var(--surface-sunk);
+}
+
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  font-size: 0.86rem;
+}
+
+.table th,
+.table td {
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th {
+  font-weight: 500;
+  color: var(--ink-2);
+  font-size: 0.78rem;
+}
+
+.nightList {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px 16px;
+}
+
+.nightList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nightList a {
+  text-decoration: none;
+}
+
+.muted {
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.details {
+  margin-top: 14px;
+  font-size: 0.85rem;
+}
+
+.details summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  margin-bottom: 10px;
+}

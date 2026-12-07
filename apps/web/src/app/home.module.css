@@ -1,0 +1,44 @@
+.pipeline {
+  display: grid;
+  gap: 10px;
+  padding-left: 1.2rem;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+.pipeline strong {
+  color: var(--ink);
+}
+
+.pipeline code,
+.links code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+
+.links {
+  margin-top: 14px;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+}
+
+.events {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.events li {
+  display: grid;
+  gap: 2px;
+}
+
+.when {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.where {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}

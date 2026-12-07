@@ -1,0 +1,152 @@
+models:
+  # ── Live (vues sur le dernier snapshot) ──────────────────────────────────
+  - name: live_weather_current
+    description: Météo actuelle à Lyon (dernier relevé Open-Meteo).
+    columns:
+      - name: temperature_c
+        description: Température à 2 m (°C).
+  - name: live_weather_daily
+    description: Prévisions des 7 prochains jours.
+  - name: live_weather_hourly
+    description: Prévisions horaires des 24 prochaines heures.
+  - name: live_velov_stations
+    description: État actuel de chaque station Vélo'v.
+    columns:
+      - name: station_number
+        data_tests: [unique, not_null]
+      - name: availability_state
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [disponible, vide, pleine, fermée]
+  - name: live_velov_summary
+    description: Totaux actuels du réseau Vélo'v (vélos, places, stations vides/pleines).
+  - name: live_tcl_alerts
+    description: Alertes trafic TCL actuellement actives.
+  - name: live_tcl_vehicles
+    description: Véhicules TCL en circulation (position, ligne, retard courant), dernier relevé GTFS-RT.
+  - name: live_tcl_network_status
+    description: Courses en circulation, retard moyen courant et part de courses à l'heure.
+  - name: live_tcl_passages
+    description: Deux prochains passages par ligne et direction aux arrêts suivis.
+
+  # ── Dimensions / référentiels ────────────────────────────────────────────
+  - name: dim_zones
+    description: Quartiers d'analyse — 9 arrondissements de Lyon + communes de la Métropole.
+    columns:
+      - name: zone_id
+        description: Code INSEE.
+        data_tests: [unique, not_null]
+      - name: area_km2
+        description: Superficie (km²).
+  - name: dim_tcl_lines
+    description: Lignes TCL (mode, couleur officielle, terminus).
+    columns:
+      - name: line_code
+        data_tests: [unique, not_null]
+      - name: mode_label
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Métro, Funiculaire, Tramway, Bus]
+  - name: dim_tcl_stops
+    description: Arrêts TCL rattachés à leur quartier.
+    columns:
+      - name: stop_id
+        data_tests: [unique, not_null]
+  - name: map_tcl_rail_lines
+    description: Tracés GeoJSON simplifiés des lignes métro, funiculaire et tram (carte live).
+    columns:
+      - name: line_code
+        data_tests: [unique, not_null]
+  - name: map_tcl_lines
+    description: Tracés GeoJSON simplifiés de toutes les lignes TCL, bus compris (carte du réseau).
+    columns:
+      - name: line_code
+        data_tests: [unique, not_null]
+  - name: dim_tcl_park_rides
+    description: Parcs relais TCL (capacité, places PMR, horaires, quartier).
+    columns:
+      - name: park_ride_id
+        data_tests: [unique, not_null]
+  - name: dim_nightlife_venues
+    description: Lieux de vie nocturne OpenStreetMap rattachés à leur quartier.
+    columns:
+      - name: osm_id
+        data_tests: [unique, not_null]
+
+  # ── Faits historisés (incrémentaux) ──────────────────────────────────────
+  - name: fct_weather_hourly
+    description: Météo observée heure par heure (Open-Meteo récent + ERA5), historique complet.
+    columns:
+      - name: observed_at
+        data_tests: [unique, not_null]
+      - name: precipitation_bucket
+        description: sec / bruine (< 1 mm) / pluie (≥ 1 mm).
+  - name: fct_velov_station_hourly
+    description: Disponibilité moyenne de chaque station Vélo'v par heure.
+  - name: fct_velov_network_hourly
+    description: Réseau Vélo'v agrégé par heure ; docked_share = vélos garés / places totales.
+    columns:
+      - name: hour
+        data_tests: [unique, not_null]
+  - name: fct_tcl_disruptions_hourly
+    description: Alertes TCL actives (moyenne par snapshot) et lignes touchées, par heure.
+    columns:
+      - name: hour
+        data_tests: [unique, not_null]
+  - name: fct_tcl_passage_observations
+    description: >
+      Suivi de chaque course aux arrêts observés : retard réel (estimation − horaire GTFS
+      de la même course au même arrêt) et dérive (retard pris depuis la première annonce).
+    columns:
+      - name: observation_key
+        data_tests: [unique, not_null]
+  - name: fct_tcl_rt_trip_delays
+    description: Retard de chaque course du réseau suivie dans le flux GTFS-RT (première, dernière et pire valeur).
+    columns:
+      - name: trip_key
+        data_tests: [unique, not_null]
+  - name: fct_event_occurrences
+    description: Représentations d'événements OpenAgenda, avec quartier et indicateur vie nocturne.
+    columns:
+      - name: occurrence_id
+        data_tests: [unique, not_null]
+
+  # ── Analyses ─────────────────────────────────────────────────────────────
+  - name: mart_weather_daily
+    description: Résumé météo quotidien (min/max, cumul de pluie, heures pluvieuses).
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+  - name: mart_velov_vs_weather
+    description: >
+      Effet de la pluie sur l'usage des Vélo'v, à heure de la journée et type de jour
+      égaux (écart de part de vélos en station vs temps sec).
+  - name: mart_velov_hourly_profile
+    description: Part de vélos en station selon l'heure, par temps sec vs pluie.
+  - name: mart_disruptions_vs_weather
+    description: Perturbations TCL moyennes selon les précipitations et la température.
+  - name: mart_nightlife_by_zone
+    description: Bars, clubs, événements, arrêts TCL et stations Vélo'v par quartier.
+    columns:
+      - name: zone_id
+        data_tests: [unique, not_null]
+  - name: mart_events_daily
+    description: Nombre d'événements (dont vie nocturne) par jour, avec la météo.
+  - name: mart_tcl_line_frequency
+    description: Offre théorique GTFS — départs par heure et intervalle moyen, par ligne et type de jour.
+  - name: mart_tcl_line_service_span
+    description: Premier et dernier départ de chaque ligne par type de jour ; runs_late_night = service après 0 h 30.
+    columns:
+      - name: day_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [semaine, vendredi, samedi, dimanche]
+  - name: mart_tcl_punctuality_by_line
+    description: >
+      Ponctualité par ligne sur 7 jours (retard moyen, part à l'heure −1/+3 min, dérive,
+      régularité), source officielle (arrêts suivis) ou GTFS-RT bus-tracker (tout le réseau).
+  - name: mart_tcl_alerts_by_line
+    description: Part du temps où chaque ligne a eu une perturbation ponctuelle (alerte ≤ 3 jours), sur 30 jours.

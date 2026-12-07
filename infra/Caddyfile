@@ -1,0 +1,14 @@
+# Caddy obtient et renouvelle automatiquement les certificats HTTPS (Let's Encrypt).
+# Prérequis DNS : lyon-halosta.fr et dagster.lyon-halosta.fr → IP du VPS.
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+dagster.{$DOMAIN} {
+	basic_auth {
+		{$DAGSTER_AUTH_USER} {$DAGSTER_AUTH_HASH}
+	}
+	reverse_proxy dagster-webserver:3000
+}

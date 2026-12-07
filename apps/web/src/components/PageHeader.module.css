@@ -1,0 +1,43 @@
+.header {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 36px var(--gutter) 20px;
+}
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+}
+
+.title {
+  margin-top: 6px;
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  letter-spacing: -0.025em;
+}
+
+.lede {
+  margin-top: 10px;
+  max-width: 68ch;
+  color: var(--ink-2);
+}
+
+.lede p + p {
+  margin-top: 8px;
+}
+
+.body {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 var(--gutter) 48px;
+  display: grid;
+  gap: 16px;
+}
+
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col-min)), 1fr));
+}

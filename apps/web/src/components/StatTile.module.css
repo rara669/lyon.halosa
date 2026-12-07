@@ -1,0 +1,65 @@
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px 20px;
+}
+
+.tile {
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.value {
+  margin-top: 2px;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.hero {
+  margin-top: 2px;
+  font-size: clamp(3rem, 7vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.detail {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.good {
+  background: var(--good);
+}
+.warning {
+  background: var(--warning);
+}
+.serious {
+  background: var(--serious);
+}
+.critical {
+  background: var(--critical);
+}
+.neutral {
+  background: var(--neutral-state);
+}

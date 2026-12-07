@@ -1,0 +1,10 @@
+seeds:
+  - name: weather_codes
+    description: Codes météo WMO utilisés par Open-Meteo, avec libellé français et emoji.
+    config:
+      column_types:
+        weather_code: integer
+        is_precipitation: boolean
+    columns:
+      - name: weather_code
+        data_tests: [unique, not_null]

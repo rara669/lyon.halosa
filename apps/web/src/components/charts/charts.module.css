@@ -1,0 +1,247 @@
+.figure {
+  min-width: 0;
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+  border-radius: var(--radius-sm);
+}
+
+.plot svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ── Axes & grille : discrets ─────────────────────────── */
+.grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.baseline {
+  stroke: var(--axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.tick {
+  fill: var(--ink-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Marques ──────────────────────────────────────────── */
+.line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dot {
+  stroke: var(--surface);
+  stroke-width: 2; /* anneau de surface */
+}
+
+.crosshair {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+/* ── Infobulle ────────────────────────────────────────── */
+.tooltip,
+.barTip {
+  position: absolute;
+  top: 8px;
+  z-index: 5;
+  pointer-events: none;
+  min-width: 140px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.tipTitle {
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.tipRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tipRow strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tipRow span:last-child {
+  color: var(--ink-2);
+}
+
+.tipKey {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+
+/* ── Légende ──────────────────────────────────────────── */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyLine {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.keyRect {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* ── Barres horizontales ──────────────────────────────── */
+.bars {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.barRow {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+  border-radius: 4px;
+  outline-offset: 0;
+}
+
+.barRow:hover .barStack,
+.barRow:focus-visible .barStack {
+  filter: brightness(1.08);
+}
+
+.barLabel {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barTrack {
+  position: relative;
+  height: 16px;
+}
+
+.barStack {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  gap: 2px; /* espace de surface entre segments */
+}
+
+.segment {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+/* extrémité arrondie côté donnée, carrée sur la ligne de base */
+.barStack .segment:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.negative {
+  flex-direction: row-reverse;
+}
+
+.negative .segment:last-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.zeroLine {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--axis);
+}
+
+.barValue {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.78rem;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.barTip {
+  top: 20px;
+  left: 0;
+}
+
+/* ── Vue tableau ──────────────────────────────────────── */
+.table {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+
+.table summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  width: fit-content;
+}
+
+.tableScroll {
+  margin-top: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+.table th,
+.table td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.table td + td,
+.table th + th {
+  text-align: right;
+}

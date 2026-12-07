@@ -1,0 +1,29 @@
+weather_code,label_fr,emoji,is_precipitation
+0,Ciel dégagé,☀️,false
+1,Plutôt dégagé,🌤️,false
+2,Partiellement nuageux,⛅,false
+3,Couvert,☁️,false
+45,Brouillard,🌫️,false
+48,Brouillard givrant,🌫️,false
+51,Bruine légère,🌦️,true
+53,Bruine,🌦️,true
+55,Bruine dense,🌧️,true
+56,Bruine verglaçante,🌧️,true
+57,Bruine verglaçante dense,🌧️,true
+61,Pluie faible,🌦️,true
+63,Pluie,🌧️,true
+65,Forte pluie,🌧️,true
+66,Pluie verglaçante,🌧️,true
+67,Forte pluie verglaçante,🌧️,true
+71,Neige faible,🌨️,true
+73,Neige,🌨️,true
+75,Forte neige,❄️,true
+77,Grains de neige,🌨️,true
+80,Averses faibles,🌦️,true
+81,Averses,🌧️,true
+82,Violentes averses,⛈️,true
+85,Averses de neige,🌨️,true
+86,Fortes averses de neige,❄️,true
+95,Orage,⛈️,true
+96,Orage avec grêle,⛈️,true
+99,Orage avec forte grêle,⛈️,true
