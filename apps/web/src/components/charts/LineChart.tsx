@@ -92,7 +92,10 @@ export function LineChart({
       ? `${paths[0]}L${sx(points[points.length - 1].x).toFixed(1)},${innerH}L${sx(points[0].x).toFixed(1)},${innerH}Z`
       : null;
 
-  const xLabelIdx = spreadIndices(points.length, Math.max(2, Math.floor(innerW / 90)));
+  // Étiquettes d'axe : jamais deux fois la même (ex. « dim. 6 » sur deux ticks d'un même jour)
+  const xLabelIdx = spreadIndices(points.length, Math.max(2, Math.floor(innerW / 90))).filter(
+    (i, k, all) => k === 0 || xFormat(points[i].x) !== xFormat(points[all[k - 1]].x),
+  );
 
   const nearest = (px: number) => {
     let best = 0;

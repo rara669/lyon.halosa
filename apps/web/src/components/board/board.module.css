@@ -1,0 +1,225 @@
+/* ── Tableau des départs ───────────────────────────────────────────── */
+.board {
+  font-family: var(--font-cond);
+  color: var(--board-ink);
+}
+
+.board thead th {
+  padding: 0 16px 8px 0;
+  border-bottom: 1px solid var(--board-rule);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--board-head);
+}
+
+.board td,
+.board tbody th {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--board-rule);
+  vertical-align: middle;
+  text-align: left;
+}
+
+.board tbody tr:last-child td,
+.board tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.time {
+  width: 5.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--lumignon);
+}
+
+.label {
+  font-family: var(--font-cond);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--board-ink);
+}
+
+.label a {
+  color: inherit;
+  text-decoration: none;
+  background-image: linear-gradient(var(--board-rule), var(--board-rule));
+  background-size: 100% 2px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-image 0.15s ease-out;
+}
+
+.label a:hover {
+  background-image: linear-gradient(var(--lumignon), var(--lumignon));
+}
+
+.label a:focus-visible {
+  outline-color: var(--lumignon);
+}
+
+.value {
+  white-space: nowrap;
+}
+
+.unit {
+  margin-left: 8px;
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--board-dim);
+}
+
+.detail {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  color: var(--board-dim);
+}
+
+.stateCell {
+  width: 9.5rem;
+  text-align: right;
+}
+
+.state {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ok {
+  color: var(--board-ok);
+}
+
+.late {
+  color: var(--board-late);
+}
+
+.off {
+  color: var(--board-head);
+}
+
+/* ── Volets ──────────────────────────────────────────────────────── */
+.flap {
+  display: inline-flex;
+  gap: 8px;
+  perspective: 400px;
+}
+
+.word {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.cell {
+  display: inline-block;
+  min-width: 0.78em;
+  padding: 1px 3px 0;
+  border-radius: 2px;
+  background: var(--board-2);
+  /* pli horizontal du volet */
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(50% - 0.5px),
+    rgba(0, 0, 0, 0.45) calc(50% - 0.5px),
+    rgba(0, 0, 0, 0.45) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
+  font-size: 1.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--lumignon);
+  /* chiffres éclairés comme un lumignon */
+  text-shadow: 0 0 14px rgba(255, 179, 71, 0.35);
+  transform-origin: 50% 50%;
+}
+
+.flip {
+  animation: flip 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+@keyframes flip {
+  0% {
+    transform: rotateX(90deg);
+    filter: brightness(0.6);
+  }
+  100% {
+    transform: rotateX(0deg);
+    filter: none;
+  }
+}
+
+/* ── Petit écran : chaque ligne devient une fiche de deux lignes ───── */
+@media (max-width: 720px) {
+  .board thead {
+    display: none;
+  }
+
+  .board tbody tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "time label state"
+      "value value value"
+      "detail detail detail";
+    gap: 2px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--board-rule);
+  }
+
+  .noTime tbody tr {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "label state"
+      "value value"
+      "detail detail";
+  }
+
+  .board tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .board td,
+  .board tbody th {
+    padding: 0;
+    border: 0;
+    width: auto;
+  }
+
+  .time {
+    grid-area: time;
+    font-size: 1.15rem;
+  }
+
+  .label {
+    grid-area: label;
+    font-size: 1.15rem;
+  }
+
+  .value {
+    grid-area: value;
+    padding-top: 4px !important;
+  }
+
+  .detail {
+    grid-area: detail;
+    font-size: 0.88rem;
+  }
+
+  .stateCell {
+    grid-area: state;
+  }
+
+  .state {
+    font-size: 0.85rem;
+  }
+
+  .cell {
+    font-size: 1.5rem;
+  }
+}

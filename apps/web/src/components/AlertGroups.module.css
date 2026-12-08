@@ -1,0 +1,48 @@
+.groups {
+  list-style: none;
+  display: grid;
+}
+
+.groups > li {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+}
+
+.groups > li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.count {
+  flex-shrink: 0;
+  font-weight: 400;
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.more {
+  align-self: center;
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+  padding-left: 4px;
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+}

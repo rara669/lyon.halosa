@@ -6,6 +6,7 @@ import { BarChart } from "@/components/charts/BarChart";
 import { LineChart } from "@/components/charts/LineChart";
 import { NightlifeMap } from "@/components/map/LazyMaps";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
+import { Board, type BoardRow } from "@/components/board/Board";
 import { StatRow, StatTile } from "@/components/StatTile";
 import { fmtNumber, fmtPercent, fmtSigned } from "@/lib/format";
 import {
@@ -30,14 +31,21 @@ const MIN_HOURS = 12; // en dessous, l'échantillon est trop faible pour conclur
 export default function AnalysesPage() {
   return (
     <>
-      <PageHeader eyebrow="Analyses" title="Croiser les sources pour comprendre la ville">
+      <PageHeader
+        title="Croiser les sources pour comprendre la ville"
+        board={
+          <Suspense fallback={null}>
+            <AnalysesBoard />
+          </Suspense>
+        }
+      >
         <p>
           C&apos;est là que l&apos;historique prend son sens : chaque analyse est un modèle dbt
           testé (<code>mart_*</code>), recalculé toutes les heures à partir des faits historisés.
         </p>
       </PageHeader>
       <PageBody>
-        <section className={styles.section} aria-labelledby="velov-meteo">
+        <section className={styles.section} id="pluie-velov" aria-labelledby="velov-meteo">
           <h2 id="velov-meteo" className={styles.h2}>
             La pluie fait-elle descendre les Lyonnais de leur Vélo&apos;v ?
           </h2>
@@ -218,6 +226,7 @@ async function TclWeather() {
           rows={toRows(precip)}
           series={[{ key: "alerts", label: "Alertes actives", color: "var(--series-1)" }]}
           valueFormat="dec1"
+          comparison
         />
       </Card>
       <Card title="Selon la température" subtitle="Alertes actives en moyenne, par heure">
@@ -226,6 +235,7 @@ async function TclWeather() {
           rows={toRows(temp)}
           series={[{ key: "alerts", label: "Alertes actives", color: "var(--series-1)" }]}
           valueFormat="dec1"
+          comparison
         />
       </Card>
     </Grid>
@@ -482,6 +492,7 @@ async function AirWeather() {
             rows={toRows(wind)}
             series={[{ key: "aqi", label: "Écart d'indice", color: "var(--series-1)" }]}
             valueFormat="dec1"
+            comparison
             signed
           />
         </Card>
@@ -491,10 +502,82 @@ async function AirWeather() {
             rows={toRows(rain)}
             series={[{ key: "aqi", label: "Écart d'indice", color: "var(--series-2)" }]}
             valueFormat="dec1"
+            comparison
             signed
           />
         </Card>
       </Grid>
     </>
   );
+}
+
+/** Tableau du bandeau : où en est chaque analyse (mesurée, ou en attente de données). */
+async function AnalysesBoard() {
+  const [effect, accuracy, delays, zones] = await Promise.all([
+    getVelovWeatherEffect(),
+    getForecastAccuracy(),
+    getDelayByHour(),
+    getNightlifeByZone(),
+  ]);
+  const rows: BoardRow[] = [];
+
+  const worst = (delays ?? [])
+    .filter((r) => r.day_type === "semaine" && r.n_trips >= 30)
+    .reduce<NonNullable<typeof delays>[number] | null>(
+      (a, b) => (a === null || b.avg_delay_s > a.avg_delay_s ? b : a),
+      null,
+    );
+  if (worst) {
+    rows.push({
+      key: "retards",
+      label: "Heure la plus difficile, TCL",
+      value: `${worst.hour_of_day} h`,
+      detail: `${worst.mode_label.toLowerCase()} : ${fmtNumber(worst.avg_delay_s / 60, 1)} min de retard moyen, ${fmtPercent(worst.on_time_share)} à l'heure`,
+      state: { tone: "late", label: "Mesuré" },
+      href: "/analyses#retards-tcl",
+    });
+  }
+
+  const rain = effect?.find((e) => e.precipitation_bucket === "pluie");
+  const rainHours = rain?.n_hours ?? 0;
+  rows.push({
+    key: "pluie",
+    label: "Effet de la pluie sur Vélo'v",
+    value: rainHours >= MIN_HOURS && rain ? fmtSigned(rain.docked_share_delta_pts, 1) : `${rainHours}/${MIN_HOURS}`,
+    unit: rainHours >= MIN_HOURS ? "points" : "heures de pluie",
+    detail:
+      rainHours >= MIN_HOURS
+        ? "de vélos restés en station, à heure et jour égaux"
+        : "il faut 12 heures de pluie observées pour conclure",
+    state: rainHours >= MIN_HOURS ? { tone: "ok", label: "Mesuré" } : { tone: "off", label: "En attente" },
+    href: "/analyses#pluie-velov",
+  });
+
+  const global = accuracy?.find((a) => a.scope === "global");
+  const n = global?.n_predictions ?? 0;
+  rows.push({
+    key: "prevision",
+    label: "Prévision Vélo'v à 1 h",
+    value: n >= MIN_PREDICTIONS && global ? fmtNumber(global.model_mae, 2) : `${fmtNumber(n)}/${MIN_PREDICTIONS}`,
+    unit: n >= MIN_PREDICTIONS ? "vélo d'erreur" : "prévisions",
+    detail:
+      n >= MIN_PREDICTIONS
+        ? `contre ${fmtNumber(global?.naive_mae, 2)} pour la méthode naïve`
+        : "backtest sans fuite : il faut deux journées du même type",
+    state: n >= MIN_PREDICTIONS ? { tone: "ok", label: "Évalué" } : { tone: "off", label: "En attente" },
+    href: "/analyses#prevision-velov",
+  });
+
+  const top = zones?.[0];
+  if (top) {
+    rows.push({
+      key: "nuit",
+      label: "Quartier le plus animé la nuit",
+      value: top.zone_name,
+      detail: `${fmtNumber(top.n_venues)} bars, pubs et boîtes de nuit (OpenStreetMap)`,
+      state: { tone: "ok", label: "Recensé" },
+      href: "/analyses#vie-nocturne",
+    });
+  }
+  return <Board rows={rows} caption="État de chaque analyse" showTime={false} valueHead="Résultat" />;
 }

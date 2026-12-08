@@ -298,16 +298,10 @@
 }
 
 /* Fond de carte très atténué : gris clair, peu contrasté, les données devant. */
+/* Fond de carte réchauffé : gris pierre teinté rose, les données devant. */
 .tiles {
-  filter: grayscale(1) contrast(0.75) brightness(1.12);
+  filter: grayscale(1) sepia(0.28) hue-rotate(-12deg) contrast(0.78) brightness(1.08);
   opacity: 0.85;
-}
-
-@media (prefers-color-scheme: dark) {
-  .tiles {
-    filter: grayscale(1) invert(1) brightness(0.75) contrast(0.8);
-    opacity: 1;
-  }
 }
 
 /* Vélo'v disponibles : simple texture discrète ; vides et pleines ressortent */

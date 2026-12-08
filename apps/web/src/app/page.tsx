@@ -1,46 +1,73 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
+import { Card, EmptyState, Unavailable } from "@/components/Card";
 import { LiveDashboard } from "@/components/live/LiveDashboard";
-import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
+import { Band, Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import { fmtDateTime } from "@/lib/format";
-import { getLiveData, getNightlifeByZone, getRailLines, getRailTraces, getUpcomingNightlifeEvents } from "@/lib/queries";
+import { computeFreshness, summarizePipeline } from "@/lib/health";
+import {
+  getLastDbtRun,
+  getLiveData,
+  getLiveFreshness,
+  getNightlifeByZone,
+  getRailLines,
+  getRailTraces,
+  getSourceFreshness,
+  getUpcomingNightlifeEvents,
+} from "@/lib/queries";
 import styles from "./home.module.css";
 
 export default function Home() {
   return (
     <>
-      <PageHeader eyebrow="Live · Métropole de Lyon" title="Lyon, en ce moment">
+      <PageHeader title="Lyon, en ce moment">
         <p>
-          Météo, Vélo&apos;v et trafic TCL collectés en continu depuis l&apos;open data, transformés
-          par une chaîne <strong>Dagster → PostgreSQL → dbt</strong> et affichés ici en direct.
+          Météo, Vélo&apos;v, trafic TCL et qualité de l&apos;air, collectés en continu depuis
+          l&apos;open data par une chaîne <strong>Dagster → PostgreSQL → dbt</strong>. Chaque
+          ligne du tableau indique l&apos;heure de son dernier relevé.
         </p>
       </PageHeader>
+      <Suspense
+        fallback={
+          <Band>
+            <div className={styles.boardSkeleton} aria-busy="true">
+              Chargement du tableau…
+            </div>
+          </Band>
+        }
+      >
+        <LiveSection />
+      </Suspense>
       <PageBody>
-        <Suspense fallback={<CardSkeleton title="Chargement des données live…" />}>
-          <LiveSection />
-        </Suspense>
         <Grid min={380}>
-          <Suspense fallback={<CardSkeleton title="Ce soir à Lyon" />}>
+          <Suspense fallback={<Card title="Ce soir à Lyon">…</Card>}>
             <TonightSection />
           </Suspense>
           <Card title="Sous le capot" subtitle="Comment ces chiffres arrivent ici">
             <ol className={styles.pipeline}>
               <li>
-                <strong>Ingestion</strong> — des assets Dagster interrogent les API toutes les 2 à
-                15 minutes et stockent les réponses brutes (<code>raw.*</code>).
+                <span className={styles.step}>Ingestion</span>
+                <p>
+                  Des assets Dagster interrogent les API toutes les 2 à 15 minutes et stockent
+                  les réponses brutes (<code>raw.*</code>).
+                </p>
               </li>
               <li>
-                <strong>Transformation</strong> — dbt type, nettoie et historise (
-                <code>staging</code> → <code>marts</code>), avec des tests de qualité à chaque run.
+                <span className={styles.step}>Transformation</span>
+                <p>
+                  dbt type, nettoie et historise (<code>staging</code> → <code>marts</code>), avec
+                  des tests de qualité à chaque run.
+                </p>
               </li>
               <li>
-                <strong>Exposition</strong> — ce site lit les tables « gold » en lecture seule.
+                <span className={styles.step}>Exposition</span>
+                <p>Ce site lit les tables « gold » avec un rôle en lecture seule.</p>
               </li>
             </ol>
             <p className={styles.links}>
-              <Link href="/catalogue">Explorer le catalogue</Link> ·{" "}
               <Link href="/sante">Santé des pipelines</Link>
+              <Link href="/catalogue">Catalogue des données</Link>
+              <Link href="/architecture">Architecture</Link>
             </p>
           </Card>
         </Grid>
@@ -50,14 +77,29 @@ export default function Home() {
 }
 
 async function LiveSection() {
-  const [live, railLines, railTraces] = await Promise.all([
+  const [live, railLines, railTraces, sources, liveFresh, dbt] = await Promise.all([
     getLiveData(),
     getRailLines(),
     getRailTraces(),
+    getSourceFreshness(),
+    getLiveFreshness(),
+    getLastDbtRun(),
   ]);
-  if (!live) return <Unavailable />;
+  if (!live)
+    return (
+      <PageBody>
+        <Unavailable />
+      </PageBody>
+    );
+  const pipeline =
+    sources && liveFresh && dbt ? summarizePipeline(computeFreshness(sources, liveFresh), dbt) : null;
   return (
-    <LiveDashboard initial={live} railLines={railLines ?? []} railTraces={railTraces ?? []} />
+    <LiveDashboard
+      initial={live}
+      railLines={railLines ?? []}
+      railTraces={railTraces ?? []}
+      pipeline={pipeline}
+    />
   );
 }
 
@@ -67,7 +109,8 @@ async function TonightSection() {
     getNightlifeByZone(),
   ]);
   if (!events || !zones) return <Unavailable />;
-  const top = zones.slice(0, 3);
+  const top = zones.slice(0, 5);
+  const max = Math.max(...top.map((z) => z.n_venues), 1);
 
   return (
     <Card title="Ce soir à Lyon" subtitle="Vie nocturne : événements à venir et quartiers animés">
@@ -75,7 +118,7 @@ async function TonightSection() {
         <ul className={styles.events}>
           {events.map((e) => (
             <li key={e.occurrence_id}>
-              <span className={`${styles.when} tabular`}>{fmtDateTime(e.begins_at)}</span>
+              <span className={styles.when}>{fmtDateTime(e.begins_at)}</span>
               <a href={e.url} target="_blank" rel="noreferrer">
                 {e.title}
               </a>
@@ -84,17 +127,27 @@ async function TonightSection() {
           ))}
         </ul>
       ) : (
-        <EmptyState>
-          Aucun événement à venir pour l&apos;instant (source OpenAgenda à configurer avec{" "}
-          <code>OPENAGENDA_KEY</code>).
+        <EmptyState label="Pas encore branché">
+          Les événements OpenAgenda apparaîtront ici dès que la clé <code>OPENAGENDA_KEY</code>{" "}
+          sera configurée.
         </EmptyState>
       )}
       {top.length > 0 && (
-        <p className={styles.links}>
-          Quartiers les plus denses en bars et clubs :{" "}
-          {top.map((z) => `${z.zone_name} (${z.n_venues})`).join(", ")}.{" "}
-          <Link href="/analyses#vie-nocturne">Voir l&apos;analyse</Link>
-        </p>
+        <>
+          <h3 className={styles.subhead}>Quartiers les plus denses en bars et clubs</h3>
+          <ul className={styles.zones}>
+            {top.map((z) => (
+              <li key={z.zone_name}>
+                <span>{z.zone_name}</span>
+                <span className={styles.zoneBar} style={{ "--w": z.n_venues / max } as React.CSSProperties} />
+                <span className={styles.zoneN}>{z.n_venues}</span>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.links}>
+            <Link href="/analyses#vie-nocturne">Voir l&apos;analyse complète</Link>
+          </p>
+        </>
       )}
     </Card>
   );

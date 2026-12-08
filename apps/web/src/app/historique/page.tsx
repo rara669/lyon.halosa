@@ -41,7 +41,7 @@ const CATEGORIES = [
 export default function HistoriquePage() {
   return (
     <>
-      <PageHeader eyebrow="Historique" title="Ce que les données racontent dans le temps">
+      <PageHeader title="Ce que les données racontent dans le temps">
         <p>
           Chaque relevé live est conservé et agrégé par dbt dans des tables de faits
           incrémentales : l&apos;historique continue de s&apos;allonger même après la purge des

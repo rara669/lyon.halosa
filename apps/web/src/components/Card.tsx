@@ -23,13 +23,26 @@ export function Card({ title, subtitle, aside, className, children }: CardProps)
   );
 }
 
-export function EmptyState({ children }: { children: React.ReactNode }) {
-  return <div className={styles.empty}>{children}</div>;
+/** État vide ou en attente : affiché franchement, jamais caché. */
+export function EmptyState({
+  children,
+  label = "En attente",
+}: {
+  children: React.ReactNode;
+  /** mot d'état, en capitales comme sur le tableau */
+  label?: string;
+}) {
+  return (
+    <div className={styles.empty}>
+      <p className={styles.emptyState}>{label}</p>
+      <div>{children}</div>
+    </div>
+  );
 }
 
 export function Unavailable() {
   return (
-    <EmptyState>
+    <EmptyState label="Indisponible">
       Données momentanément indisponibles : la base ne répond pas. Réessayez dans un instant.
     </EmptyState>
   );

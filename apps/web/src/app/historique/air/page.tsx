@@ -4,7 +4,7 @@ import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { LineChart } from "@/components/charts/LineChart";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import { RangeFilter, readDays, type SearchParams } from "@/components/RangeFilter";
-import { StatRow, StatTile } from "@/components/StatTile";
+import { Board } from "@/components/board/Board";
 import { fmtDateTime, fmtNumber, fmtPercent } from "@/lib/format";
 import { getAirQualityHourly } from "@/lib/queries";
 
@@ -15,7 +15,14 @@ const OPTIONS = [7, 30, 90];
 export default function AirHistoryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader eyebrow="Historique · Air" title="La qualité de l'air à Lyon, heure par heure">
+      <PageHeader
+        title="La qualité de l'air à Lyon, heure par heure"
+        board={
+          <Suspense fallback={null}>
+            <AirBoard searchParams={searchParams} />
+          </Suspense>
+        }
+      >
         <p>
           Indice européen (EAQI) et concentrations de particules fines, dioxyde d&apos;azote et
           ozone. Valeurs <strong>modélisées</strong> par le service européen Copernicus (CAMS,
@@ -47,28 +54,9 @@ async function AirHistory({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const avgAqi = rows.reduce((s, r) => s + r.european_aqi, 0) / rows.length;
-  const degraded = rows.filter((r) => r.european_aqi > 40).length;
-  const worst = rows.reduce((a, b) => (b.european_aqi > a.european_aqi ? b : a));
-
   return (
     <>
       {filter}
-      <Card title="En résumé">
-        <StatRow>
-          <StatTile label="Indice moyen" value={fmtNumber(avgAqi)} detail="0–20 bon · > 40 dégradé" />
-          <StatTile
-            label="Heures « dégradé » ou pire"
-            value={fmtPercent(degraded / rows.length)}
-            detail={`${fmtNumber(degraded)} h sur ${fmtNumber(rows.length)}`}
-          />
-          <StatTile
-            label="Pic"
-            value={`${fmtNumber(worst.european_aqi)} (${worst.aqi_label})`}
-            detail={fmtDateTime(worst.observed_at)}
-          />
-        </StatRow>
-      </Card>
       <Grid min={420}>
         <Card title="Indice européen de qualité de l'air" subtitle="Plus il est haut, plus l'air est pollué">
           <LineChart
@@ -99,5 +87,55 @@ async function AirHistory({ searchParams }: { searchParams: SearchParams }) {
         </Card>
       </Grid>
     </>
+  );
+}
+
+/** Tableau du bandeau : la période choisie, résumée en relevés. */
+async function AirBoard({ searchParams }: { searchParams: SearchParams }) {
+  const days = await readDays(searchParams, OPTIONS, 7);
+  const rows = await getAirQualityHourly(days);
+  if (!rows || rows.length === 0) return null;
+  const avgAqi = rows.reduce((s, r) => s + r.european_aqi, 0) / rows.length;
+  const degraded = rows.filter((r) => r.european_aqi > 40).length;
+  const worst = rows.reduce((a, b) => (b.european_aqi > a.european_aqi ? b : a));
+  const last = rows.reduce((a, b) => (+new Date(b.observed_at) > +new Date(a.observed_at) ? b : a));
+  return (
+    <Board
+      caption={`Qualité de l'air sur ${days} jours`}
+      showTime={false}
+      rows={[
+        {
+          key: "dernier",
+          label: "Dernier relevé",
+          value: fmtNumber(last.european_aqi),
+          unit: "indice",
+          detail: `air ${last.aqi_label} · ${fmtDateTime(last.observed_at)}`,
+          state: last.european_aqi > 40 ? { tone: "late", label: "Dégradé" } : { tone: "ok", label: "Correct" },
+          href: "/",
+        },
+        {
+          key: "moyenne",
+          label: "Indice moyen",
+          value: fmtNumber(avgAqi),
+          detail: "0–20 bon · 20–40 moyen · au-delà dégradé",
+          state: avgAqi > 40 ? { tone: "late", label: "Dégradé" } : { tone: "ok", label: "Correct" },
+        },
+        {
+          key: "degrade",
+          label: "Heures « dégradé » ou pire",
+          value: fmtPercent(degraded / rows.length),
+          detail: `${fmtNumber(degraded)} h sur ${fmtNumber(rows.length)}`,
+          state: degraded / rows.length > 0.25 ? { tone: "late", label: "Fréquent" } : { tone: "ok", label: "Rare" },
+        },
+        {
+          key: "pic",
+          label: "Pic de pollution",
+          value: fmtNumber(worst.european_aqi),
+          unit: "indice",
+          detail: `air ${worst.aqi_label} · ${fmtDateTime(worst.observed_at)}`,
+          state: worst.european_aqi > 40 ? { tone: "late", label: "Dégradé" } : { tone: "ok", label: "Correct" },
+        },
+      ]}
+    />
   );
 }

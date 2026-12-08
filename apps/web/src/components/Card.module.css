@@ -1,47 +1,60 @@
+/* Bloc de quai : posé à même le quai, sans boîte. Un titre en capitales
+   condensées sur un filet, puis le contenu (tableaux à filets, graphiques). */
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 18px 20px 20px;
   min-width: 0;
 }
 
 .head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--axis);
 }
 
 .title {
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-family: var(--font-cond);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 
 .subtitle {
   margin-top: 2px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   color: var(--ink-2);
+  max-width: 70ch;
 }
 
 .aside {
   flex-shrink: 0;
-  font-size: 0.8rem;
+  margin-left: auto;
+  font-size: 0.88rem;
   color: var(--ink-muted);
+  text-align: right;
 }
 
+/* État vide ou en attente : un mot d'état du tableau, puis une phrase. Pas de boîte. */
 .empty {
-  padding: 18px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunk);
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
   color: var(--ink-2);
-  font-size: 0.9rem;
+  max-width: 75ch;
 }
 
-.empty code {
-  font-family: var(--font-mono);
-  font-size: 0.85em;
+.emptyState {
+  font-family: var(--font-cond);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
 }
 
 .skeleton {

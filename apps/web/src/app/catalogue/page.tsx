@@ -1,34 +1,38 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Ago } from "@/components/Ago";
-import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
-import { PageBody, PageHeader } from "@/components/PageHeader";
-import { StatRow, StatTile } from "@/components/StatTile";
+import { Board, type BoardRow } from "@/components/board/Board";
+import { CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
+import { PageBody, PageHeader, Section } from "@/components/PageHeader";
 import { fmtBytes, fmtNumber } from "@/lib/format";
 import { getCatalog, type CatalogEntry } from "@/lib/queries";
 import styles from "./catalogue.module.css";
 
 export const metadata: Metadata = { title: "Catalogue de données" };
 
-const LAYERS: { key: CatalogEntry["layer"]; title: string; text: string }[] = [
+const LAYERS: { key: CatalogEntry["layer"]; title: string; short: string; text: string }[] = [
   {
     key: "bronze",
-    title: "Bronze — données brutes (raw)",
+    title: "Bronze · données brutes (raw)",
+    short: "Bronze · brut",
     text: "Une ligne par réponse d'API, JSON intact. Jamais modifié : on peut tout recalculer sans rappeler les sources. Rétention limitée pour les flux à haute fréquence.",
   },
   {
     key: "silver",
-    title: "Silver — données nettoyées (staging)",
+    title: "Silver · données nettoyées (staging)",
+    short: "Silver · nettoyé",
     text: "Vues dbt qui extraient, typent et renomment les champs du JSON. Aucune logique métier.",
   },
   {
     key: "gold",
-    title: "Gold — données exposées (marts)",
+    title: "Gold · données exposées (marts)",
+    short: "Gold · exposé",
     text: "Ce que lit le site : vues live sur le dernier relevé, référentiels, faits historisés incrémentaux et analyses.",
   },
   {
     key: "ops",
-    title: "Ops — métadonnées de la plateforme",
+    title: "Ops · métadonnées de la plateforme",
+    short: "Ops · métadonnées",
     text: "Catalogue, historique des runs Dagster et résultats des tests dbt.",
   },
 ];
@@ -49,7 +53,14 @@ const CATEGORY_LABELS: Record<string, string> = {
 export default function CataloguePage() {
   return (
     <>
-      <PageHeader eyebrow="Catalogue" title="Où sont stockées les données">
+      <PageHeader
+        title="Où sont stockées les données"
+        board={
+          <Suspense fallback={null}>
+            <CatalogBoard />
+          </Suspense>
+        }
+      >
         <p>
           Chaque table et vue de la base, rangée par couche de l&apos;architecture médaillon.
           Volumétrie, fraîcheur et documentation sont mises à jour toutes les heures à partir de
@@ -65,6 +76,32 @@ export default function CataloguePage() {
   );
 }
 
+/** Tableau du bandeau : une ligne par couche de l'architecture médaillon. */
+async function CatalogBoard() {
+  const entries = await getCatalog();
+  if (!entries || entries.length === 0) return null;
+  const refreshed = entries[0].refreshed_at;
+  const rows: BoardRow[] = LAYERS.map((layer) => {
+    const list = entries.filter((e) => e.layer === layer.key);
+    const tables = list.filter((e) => e.object_type !== "vue").length;
+    const views = list.length - tables;
+    const size = list.reduce((s, e) => s + (e.size_bytes ?? 0), 0);
+    return {
+      key: layer.key,
+      time: refreshed,
+      label: layer.short,
+      value: fmtNumber(list.length),
+      unit: list.length > 1 ? "objets" : "objet",
+      detail: [tables && `${tables} tables`, views && `${views} vues`, size && fmtBytes(size)]
+        .filter(Boolean)
+        .join(" · "),
+      state: { tone: "ok", label: "Catalogué" },
+      href: `/catalogue#${layer.key}`,
+    };
+  });
+  return <Board rows={rows} caption="Le catalogue, couche par couche" />;
+}
+
 async function Catalog() {
   const entries = await getCatalog();
   if (!entries) return <Unavailable />;
@@ -72,28 +109,13 @@ async function Catalog() {
     return <EmptyState>Le catalogue est généré au premier run du job horaire dbt.</EmptyState>;
   }
 
-  const totalSize = entries.reduce((s, e) => s + (e.size_bytes ?? 0), 0);
-  const sources = entries.filter((e) => e.layer === "bronze").length;
-  const refreshed = entries[0].refreshed_at;
-
   return (
     <>
-      <Card title="Vue d'ensemble" aside={<Ago date={refreshed} prefix="Mis à jour " />}>
-        <StatRow>
-          <StatTile label="Jeux de données" value={fmtNumber(entries.length)} />
-          <StatTile label="Sources brutes" value={fmtNumber(sources)} />
-          <StatTile label="Volume total" value={fmtBytes(totalSize)} />
-          <StatTile
-            label="Tables exposées au site"
-            value={fmtNumber(entries.filter((e) => e.layer === "gold").length)}
-          />
-        </StatRow>
-      </Card>
       {LAYERS.map((layer) => {
         const list = entries.filter((e) => e.layer === layer.key);
         if (list.length === 0) return null;
         return (
-          <Card key={layer.key} title={layer.title} subtitle={layer.text}>
+          <Section key={layer.key} id={layer.key} title={layer.title} lede={layer.text}>
             <ul className={styles.list}>
               {list.map((e) => (
                 <li key={`${e.schema_name}.${e.table_name}`}>
@@ -139,7 +161,7 @@ async function Catalog() {
                 </li>
               ))}
             </ul>
-          </Card>
+          </Section>
         );
       })}
     </>

@@ -1,43 +1,115 @@
-.header {
-  max-width: var(--maxw);
-  margin: 0 auto;
-  padding: 36px var(--gutter) 20px;
+/* Bandeau bleu : continue la barre de navigation */
+.band,
+.bandOnly {
+  background: var(--board);
+  color: var(--board-ink);
 }
 
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--ink-muted);
+.inner {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 36px var(--gutter) 32px;
+}
+
+.innerOnly {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 0 var(--gutter) 28px;
+}
+
+/* un bandeau suivi d'un autre bandeau : pas de double marge */
+.band:has(+ .bandOnly) .inner,
+.band + .bandOnly {
+  padding-bottom: 0;
 }
 
 .title {
-  margin-top: 6px;
-  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
-  letter-spacing: -0.025em;
+  font-family: var(--font-cond);
+  font-weight: 700;
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
 }
 
 .lede {
-  margin-top: 10px;
+  margin-top: 12px;
   max-width: 68ch;
-  color: var(--ink-2);
+  font-size: 1.05rem;
+  color: var(--board-dim);
+}
+
+.lede strong {
+  color: var(--board-ink);
+  font-weight: 600;
+}
+
+.lede a {
+  color: var(--lumignon);
+}
+
+.lede code {
+  color: var(--board-ink);
 }
 
 .lede p + p {
   margin-top: 8px;
 }
 
+.board {
+  margin-top: 28px;
+}
+
+/* Quai */
 .body {
   max-width: var(--maxw);
+  width: 100%;
   margin: 0 auto;
-  padding: 0 var(--gutter) 48px;
+  padding: 36px var(--gutter) 72px;
   display: grid;
-  gap: 16px;
+  gap: 40px;
+}
+
+/* enfants de grille : jamais plus larges que l'écran (tableaux défilants) */
+.body > *,
+.section > *,
+.grid > * {
+  min-width: 0;
+}
+
+.section {
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+  margin-top: 16px;
+  scroll-margin-top: 80px;
+}
+
+.section:first-child {
+  margin-top: 0;
+}
+
+.sectionHead {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.sectionTitle {
+  font-size: 1.6rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.sectionLede {
+  max-width: 75ch;
+  color: var(--ink-2);
+  font-size: 0.98rem;
 }
 
 .grid {
   display: grid;
-  gap: 16px;
+  gap: 40px 48px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--col-min)), 1fr));
 }

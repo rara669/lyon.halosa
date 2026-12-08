@@ -1,8 +1,10 @@
+import { Skyline } from "./Skyline";
 import styles from "./SiteFooter.module.css";
 
 export function SiteFooter() {
   return (
     <footer className={styles.footer}>
+      <Skyline className={styles.skyline} />
       <div className={styles.inner}>
         <p>
           <strong>Lyon Data</strong> — projet de data engineering : ingestion Python orchestrée

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Fête des Lumières et jours férié
 export default function SpecialDaysPage() {
   return (
     <>
-      <PageHeader eyebrow="Analyses · Jours particuliers" title="Quand la ville sort de ses habitudes">
+      <PageHeader title="Quand la ville sort de ses habitudes">
         <p>
           Chaque jour particulier (Fête des Lumières, jour férié) est comparé heure par heure au{" "}
           <strong>même jour de la semaine</strong> sur les jours ordinaires des quatre semaines

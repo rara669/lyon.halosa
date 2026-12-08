@@ -1,22 +1,47 @@
 .footer {
   margin-top: auto;
-  border-top: 1px solid var(--border);
-  color: var(--ink-2);
-  font-size: 0.85rem;
+  position: relative;
+  background: var(--board);
+  color: var(--board-dim);
+  font-size: 0.9rem;
 }
 
 .inner {
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: 24px var(--gutter) 32px;
+  padding: 28px var(--gutter) 36px;
   display: grid;
-  gap: 6px;
+  gap: 8px;
+}
+
+.inner strong {
+  color: var(--board-ink);
+  font-family: var(--font-cond);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .sources {
-  color: var(--ink-muted);
+  color: var(--board-head);
 }
 
-.sources a {
-  color: inherit;
+.sources a,
+.inner a {
+  color: var(--board-dim);
+}
+
+.inner a:hover {
+  color: var(--lumignon);
+}
+
+/* Fourvière et le Vieux-Lyon en ombre chinoise sur le ciel rose du soir,
+   au bord du quai : la page se termine sur la ville */
+.skyline {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 160;
+  max-height: 170px;
+  background: var(--page);
 }

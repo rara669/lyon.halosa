@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Barlow, Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import "./globals.css";
 
-const plexSans = IBM_Plex_Sans({
-  variable: "--font-plex-sans",
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
+});
+
+const barlowCond = Barlow_Condensed({
+  variable: "--font-barlow-cond",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 const plexMono = IBM_Plex_Mono({
@@ -27,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="fr" className={`${plexSans.variable} ${plexMono.variable}`}>
+    <html lang="fr" className={`${barlow.variable} ${barlowCond.variable} ${plexMono.variable}`}>
       <body>
         <SiteHeader />
         <main id="contenu">{children}</main>

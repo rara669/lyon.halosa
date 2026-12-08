@@ -1,32 +1,54 @@
+/* rubrique : posée sur le quai, sous un filet, pas de boîte */
 .tile {
+  position: relative;
   display: grid;
   gap: 8px;
   align-content: start;
-  padding: 20px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  padding: 14px 0 18px;
+  border-top: 2px solid var(--ink);
   color: var(--ink-2);
   text-decoration: none;
-  font-size: 0.9rem;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease-out;
 }
 
 .tile:hover {
-  border-color: var(--ink-muted);
+  border-top-color: var(--link);
+}
+
+.tile:hover h2 {
+  color: var(--link);
 }
 
 .tile h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   color: var(--ink);
-  font-size: 1.1rem;
+  font-size: 1.5rem;
+}
+
+/* flèche de quai : pousse vers la droite au survol */
+.tile h2::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tile:hover h2::after {
+  transform: translateX(4px) rotate(45deg);
 }
 
 .tables {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   color: var(--ink-muted);
 }
 
 .back {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 500;
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatter, type FormatKind } from "@/lib/format";
+import { EmptyState } from "@/components/Card";
 import { DataTable, Legend, TooltipRows, type Series } from "./ChartParts";
 import styles from "./charts.module.css";
 
@@ -18,6 +19,7 @@ export function BarChart({
   valueFormat: valueKind,
   totalFormat: totalKind,
   signed = false,
+  comparison = false,
 }: {
   caption: string;
   rows: Row[];
@@ -25,8 +27,19 @@ export function BarChart({
   valueFormat: FormatKind;
   totalFormat?: FormatKind;
   signed?: boolean;
+  /** graphique de comparaison : avec une seule catégorie, on explique au lieu d'une barre seule */
+  comparison?: boolean;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  if (comparison && rows.length < 2) {
+    return (
+      <EmptyState>
+        {rows.length === 0
+          ? "Pas encore de relevé pour cette comparaison."
+          : `Une seule condition observée pour l'instant : ${rows[0].label}. La comparaison apparaîtra dès que d'autres conditions auront été relevées.`}
+      </EmptyState>
+    );
+  }
   const valueFormat = formatter(valueKind);
   const totalFormat = formatter(totalKind ?? valueKind);
   const totals = rows.map((r) => series.reduce((sum, s) => sum + (r.values[s.key] ?? 0), 0));

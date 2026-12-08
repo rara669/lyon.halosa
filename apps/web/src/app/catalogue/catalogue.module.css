@@ -1,6 +1,10 @@
+/* liste à filets, posée sur le quai (pas de boîte) */
 .list {
   list-style: none;
-  border-top: 1px solid var(--grid);
+}
+
+.list li:last-child {
+  border-bottom: 0;
 }
 
 .list li {
@@ -27,19 +31,27 @@
 
 .name {
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* chevron dessiné : pivote à l'ouverture */
 .name::before {
-  content: "▸ ";
-  color: var(--ink-muted);
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 2px 2px;
+  border-right: 1.5px solid var(--ink-muted);
+  border-bottom: 1.5px solid var(--ink-muted);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease-out;
 }
 
 .item[open] .name::before {
-  content: "▾ ";
+  transform: rotate(45deg);
 }
 
 .schema {
@@ -47,16 +59,20 @@
 }
 
 .badge {
-  font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-family: var(--font-cond);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface-sunk);
   color: var(--ink-2);
   white-space: nowrap;
 }
 
 .meta {
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -88,9 +104,8 @@
   vertical-align: top;
 }
 
-.columns th {
-  font-weight: 500;
-  color: var(--ink-2);
+.columns thead th {
+  border-bottom-color: var(--axis);
 }
 
 .type {

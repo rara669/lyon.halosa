@@ -13,7 +13,7 @@ const OPTIONS = [1, 7, 30];
 export default function TclHistoryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader eyebrow="Historique · TCL" title="Les perturbations du réseau TCL">
+      <PageHeader title="Les perturbations du réseau TCL">
         <p>
           Les alertes trafic sont relevées toutes les 2 minutes ; on garde, pour chaque heure, le
           nombre moyen d&apos;alertes actives et de lignes touchées.

@@ -2,31 +2,45 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px 12px;
 }
 
 .label {
-  font-size: 0.8rem;
+  font-family: var(--font-cond);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--ink-muted);
-  margin-right: 4px;
+}
+
+/* contrôle segmenté */
+.options {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  border: 1px solid var(--border);
 }
 
 .option {
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  padding: 5px 14px;
+  border-radius: var(--radius-sm);
   color: var(--ink-2);
   text-decoration: none;
-  font-size: 0.85rem;
+  font-weight: 500;
+  transition:
+    background 0.15s ease-out,
+    color 0.15s ease-out;
 }
 
 .option:hover {
-  background: var(--surface-sunk);
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .option[aria-current="true"] {
-  color: var(--ink);
+  background: var(--board);
+  color: var(--lumignon);
   font-weight: 600;
-  border-color: var(--ink-muted);
 }

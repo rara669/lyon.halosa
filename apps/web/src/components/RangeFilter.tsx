@@ -26,6 +26,7 @@ export function RangeFilter({
   return (
     <nav className={styles.filter} aria-label="Période affichée">
       <span className={styles.label}>Période</span>
+      <span className={styles.options}>
       {options.map((days) => (
         <Link
           key={days}
@@ -34,10 +35,10 @@ export function RangeFilter({
           aria-current={days === current ? "true" : undefined}
           scroll={false}
         >
-          {days === current && <span aria-hidden="true">✓ </span>}
           {label(days)}
         </Link>
       ))}
+      </span>
     </nav>
   );
 }

@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Ago } from "@/components/Ago";
-import { Card, CardSkeleton, Unavailable } from "@/components/Card";
-import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
-import { StatRow, StatTile } from "@/components/StatTile";
-import { fmtBytes, fmtCompact, fmtDate, fmtPercent } from "@/lib/format";
+import { Board, type BoardRow } from "@/components/board/Board";
+import { Card } from "@/components/Card";
+import { PageBody, PageHeader } from "@/components/PageHeader";
+import { fmtBytes, fmtCompact, fmtDate, fmtDateTime, fmtPercent } from "@/lib/format";
 import { listEndpoints } from "@/lib/openapi";
 import { getPlatformStats } from "@/lib/queries";
 import styles from "./architecture.module.css";
@@ -74,7 +73,14 @@ const GUARANTEES = [
 export default function ArchitecturePage() {
   return (
     <>
-      <PageHeader eyebrow="Sous le capot" title="Architecture de la plateforme">
+      <PageHeader
+        title="Architecture de la plateforme"
+        board={
+          <Suspense fallback={null}>
+            <PlatformBoard />
+          </Suspense>
+        }
+      >
         <p>
           Une plateforme de données complète, auto-hébergée sur un seul VPS (Docker Compose,
           ~500 Mo de RAM au repos) : de l&apos;appel d&apos;API à la page web, chaque étape est
@@ -82,16 +88,13 @@ export default function ArchitecturePage() {
         </p>
       </PageHeader>
       <PageBody>
-        <Suspense fallback={<CardSkeleton title="Chiffres en direct" />}>
-          <LiveStats />
-        </Suspense>
-
         <Card title="Le flux de données" subtitle="De gauche à droite, de l'API à la page">
           <ol className={styles.flow}>
             {STAGES.map((s) => (
               <li key={s.name} className={styles.stage}>
-                <p className={styles.stageName}>{s.name}</p>
-                <p className={styles.stageTool}>{s.tool}</p>
+                <h3 className={styles.stageTool}>
+                  <span className={styles.stageName}>{s.name}</span> {s.tool}
+                </h3>
                 <ul>
                   {s.items.map((i) => (
                     <li key={i}>{i}</li>
@@ -111,27 +114,25 @@ export default function ArchitecturePage() {
           <h2 id="fiabilite" className={styles.h2}>
             Ce qui se passe quand ça casse
           </h2>
-          <Grid min={300}>
+          <dl className={styles.guarantees}>
             {GUARANTEES.map((g) => (
-              <Card key={g.title} title={g.title}>
-                <p className={styles.prose}>{g.text}</p>
-              </Card>
+              <div key={g.title}>
+                <dt>{g.title}</dt>
+                <dd>{g.text}</dd>
+              </div>
             ))}
-          </Grid>
+          </dl>
         </section>
 
         <section aria-labelledby="api-titre" id="api" className={styles.section}>
           <h2 id="api-titre" className={styles.h2}>
             API publique
           </h2>
-          <Card
-            title="Données ouvertes, sans clé"
-            subtitle={
-              <>
-                Spécification OpenAPI 3.1 : <a href="/api/openapi.json">/api/openapi.json</a>
-              </>
-            }
-          >
+          <div>
+            <p className={styles.prose}>
+              Données ouvertes, sans clé. Spécification OpenAPI 3.1 :{" "}
+              <a href="/api/openapi.json">/api/openapi.json</a>
+            </p>
             <ul className={styles.endpoints}>
               {listEndpoints().map((e) => (
                 <li key={e.path}>
@@ -158,43 +159,56 @@ export default function ArchitecturePage() {
             <pre className={styles.code}>
               <code>curl -s https://lyon-halosta.fr/api/velov/forecast?station=8011</code>
             </pre>
-          </Card>
+          </div>
         </section>
       </PageBody>
     </>
   );
 }
 
-async function LiveStats() {
+/** Tableau du bandeau : la plateforme en chiffres, lus dans le schéma ops. */
+async function PlatformBoard() {
   const stats = await getPlatformStats();
-  if (!stats) return <Unavailable />;
-  return (
-    <Card title="Chiffres en direct" subtitle="Lus dans le schéma ops, alimenté par Dagster et dbt">
-      <StatRow>
-        <StatTile
-          label="Réponses d'API stockées"
-          value={fmtCompact(stats.raw_rows)}
-          detail={`${stats.n_sources} tables brutes`}
-        />
-        <StatTile
-          label="Volume total"
-          value={fmtBytes(stats.raw_bytes)}
-          detail={`${stats.n_datasets} tables et vues`}
-        />
-        <StatTile
-          label="Runs réussis (7 j)"
-          value={stats.runs_7d ? fmtPercent(stats.runs_success_7d / stats.runs_7d, 1) : "–"}
-          detail={`${fmtCompact(stats.runs_7d)} runs`}
-        />
-        <StatTile
-          label="Tests dbt au vert"
-          value={stats.tests_total ? `${stats.tests_passed} / ${stats.tests_total}` : "–"}
-          detail={stats.last_dbt_run ? <Ago date={stats.last_dbt_run} /> : undefined}
-        />
-        {stats.first_ingested_at && (
-          <StatTile label="Historique depuis" value={fmtDate(stats.first_ingested_at)} />
-        )}
-      </StatRow>
-    </Card>
-  );
+  if (!stats) return null;
+  const allGreen = stats.tests_total > 0 && stats.tests_passed === stats.tests_total;
+  const runShare = stats.runs_7d ? stats.runs_success_7d / stats.runs_7d : null;
+  const rows: BoardRow[] = [
+    {
+      key: "reponses",
+      label: "Réponses d'API stockées",
+      value: fmtCompact(stats.raw_rows),
+      detail: `JSON brut dans ${stats.n_sources} tables · ${fmtBytes(stats.raw_bytes)} au total`,
+      state: { tone: "ok", label: "Collecte" },
+    },
+    {
+      key: "historique",
+      label: "Historique depuis",
+      value: stats.first_ingested_at ? fmtDate(stats.first_ingested_at) : "––",
+      detail: `${stats.n_datasets} tables et vues dans la base`,
+      state: { tone: "ok", label: "Conservé" },
+      href: "/catalogue",
+    },
+    {
+      key: "runs",
+      label: "Runs Dagster réussis, 7 j",
+      value: runShare === null ? "––" : fmtPercent(runShare, 1),
+      detail: `${fmtCompact(stats.runs_7d)} runs planifiés`,
+      state:
+        runShare !== null && runShare >= 0.95
+          ? { tone: "ok", label: "Tous verts" }
+          : { tone: "late", label: "Échecs" },
+      href: "/sante",
+    },
+    {
+      key: "tests",
+      label: "Tests dbt au vert",
+      value: stats.tests_total ? `${stats.tests_passed}/${stats.tests_total}` : "––",
+      detail: stats.last_dbt_run
+        ? `au dernier run complet de dbt, ${fmtDateTime(stats.last_dbt_run)}`
+        : "au dernier run complet de dbt",
+      state: allGreen ? { tone: "ok", label: "Tests OK" } : { tone: "late", label: "Tests KO" },
+      href: "/sante",
+    },
+  ];
+  return <Board rows={rows} caption="La plateforme en chiffres" showTime={false} />;
 }

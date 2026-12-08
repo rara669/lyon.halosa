@@ -5,7 +5,7 @@ import { ColumnChart } from "@/components/charts/ColumnChart";
 import { LineChart } from "@/components/charts/LineChart";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import { RangeFilter, readDays, type SearchParams } from "@/components/RangeFilter";
-import { StatRow, StatTile } from "@/components/StatTile";
+import { Board } from "@/components/board/Board";
 import { fmtDate, fmtNumber } from "@/lib/format";
 import { getWeatherDaily } from "@/lib/queries";
 
@@ -16,7 +16,14 @@ const OPTIONS = [30, 90, 365];
 export default function MeteoHistoryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader eyebrow="Historique · Météo" title="Un an de météo à Lyon">
+      <PageHeader
+        title="Un an de météo à Lyon"
+        board={
+          <Suspense fallback={null}>
+            <MeteoBoard searchParams={searchParams} />
+          </Suspense>
+        }
+      >
         <p>
           Relevés horaires Open-Meteo, complétés chaque nuit par la réanalyse ERA5 (plus fiable,
           publiée avec ~5 jours de retard), agrégés par jour.
@@ -46,32 +53,9 @@ async function MeteoHistory({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const avg = rows.reduce((s, r) => s + r.temperature_avg_c, 0) / rows.length;
-  const rain = rows.reduce((s, r) => s + r.precipitation_sum_mm, 0);
-  const rainyDays = rows.filter((r) => r.precipitation_sum_mm >= 1).length;
-  const hottest = rows.reduce((a, b) => (b.temperature_max_c > a.temperature_max_c ? b : a));
-  const coldest = rows.reduce((a, b) => (b.temperature_min_c < a.temperature_min_c ? b : a));
-
   return (
     <>
       {filter}
-      <Card title="En résumé">
-        <StatRow>
-          <StatTile label="Température moyenne" value={`${fmtNumber(avg, 1)} °C`} />
-          <StatTile label="Cumul de pluie" value={`${fmtNumber(rain, 0)} mm`} />
-          <StatTile label="Jours de pluie (≥ 1 mm)" value={fmtNumber(rainyDays)} detail={`sur ${rows.length} jours`} />
-          <StatTile
-            label="Record de chaleur"
-            value={`${fmtNumber(hottest.temperature_max_c, 1)} °C`}
-            detail={fmtDate(hottest.day)}
-          />
-          <StatTile
-            label="Record de froid"
-            value={`${fmtNumber(coldest.temperature_min_c, 1)} °C`}
-            detail={fmtDate(coldest.day)}
-          />
-        </StatRow>
-      </Card>
       <Grid min={420}>
         <Card title="Températures quotidiennes" subtitle="Minimum et maximum de chaque journée">
           <LineChart
@@ -97,5 +81,50 @@ async function MeteoHistory({ searchParams }: { searchParams: SearchParams }) {
         </Card>
       </Grid>
     </>
+  );
+}
+
+/** Tableau du bandeau : la période choisie, résumée en relevés. */
+async function MeteoBoard({ searchParams }: { searchParams: SearchParams }) {
+  const days = await readDays(searchParams, OPTIONS, 90);
+  const rows = await getWeatherDaily(days);
+  if (!rows || rows.length === 0) return null;
+  const avg = rows.reduce((s, r) => s + r.temperature_avg_c, 0) / rows.length;
+  const rain = rows.reduce((s, r) => s + r.precipitation_sum_mm, 0);
+  const rainyDays = rows.filter((r) => r.precipitation_sum_mm >= 1).length;
+  const hottest = rows.reduce((a, b) => (b.temperature_max_c > a.temperature_max_c ? b : a));
+  const coldest = rows.reduce((a, b) => (b.temperature_min_c < a.temperature_min_c ? b : a));
+  return (
+    <Board
+      caption={`Météo à Lyon sur ${rows.length} jours`}
+      showTime={false}
+      rows={[
+        {
+          key: "moyenne",
+          label: "Température moyenne",
+          value: `${fmtNumber(avg, 1)}°`,
+          detail: `sur les ${rows.length} derniers jours`,
+        },
+        {
+          key: "chaud",
+          label: "Record de chaleur",
+          value: `${fmtNumber(hottest.temperature_max_c, 1)}°`,
+          detail: `le ${fmtDate(hottest.day)}`,
+        },
+        {
+          key: "froid",
+          label: "Record de froid",
+          value: `${fmtNumber(coldest.temperature_min_c, 1)}°`,
+          detail: `le ${fmtDate(coldest.day)}`,
+        },
+        {
+          key: "pluie",
+          label: "Cumul de pluie",
+          value: fmtNumber(rain, 0),
+          unit: "mm",
+          detail: `${fmtNumber(rainyDays)} jours de pluie (≥ 1 mm) sur ${rows.length}`,
+        },
+      ]}
+    />
   );
 }

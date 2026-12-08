@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Historique des événements" };
 export default function EventsHistoryPage() {
   return (
     <>
-      <PageHeader eyebrow="Historique · Événements" title="L'agenda lyonnais en chiffres">
+      <PageHeader title="L'agenda lyonnais en chiffres">
         <p>
           Événements publics OpenAgenda des 30 derniers jours et des 60 prochains. Une
           représentation est classée « vie nocturne » si elle commence après 21 h ou si son titre

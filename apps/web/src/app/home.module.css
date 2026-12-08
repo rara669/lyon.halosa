@@ -1,31 +1,61 @@
-.pipeline {
+.boardSkeleton {
+  height: 300px;
   display: grid;
-  gap: 10px;
-  padding-left: 1.2rem;
-  color: var(--ink-2);
-  font-size: 0.9rem;
+  place-items: center;
+  border-top: 1px solid var(--board-rule);
+  color: var(--board-head);
+  font-family: var(--font-cond);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.pipeline strong {
+.pipeline {
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+}
+
+.pipeline li {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--grid);
+  color: var(--ink-2);
+}
+
+.pipeline li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.step {
+  font-family: var(--font-cond);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--ink);
 }
 
-.pipeline code,
-.links code {
-  font-family: var(--font-mono);
-  font-size: 0.85em;
+@media (max-width: 480px) {
+  .pipeline li {
+    grid-template-columns: 1fr;
+  }
 }
 
 .links {
-  margin-top: 14px;
-  font-size: 0.88rem;
-  color: var(--ink-2);
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-weight: 500;
 }
 
 .events {
   list-style: none;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .events li {
@@ -34,11 +64,48 @@
 }
 
 .when {
-  font-size: 0.78rem;
+  font-family: var(--font-cond);
+  font-weight: 600;
   color: var(--ink-muted);
 }
 
 .where {
-  font-size: 0.82rem;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.subhead {
+  margin: 20px 0 10px;
+  font-family: var(--font-cond);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.zones {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.zones li {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr 2.5rem;
+  align-items: center;
+  gap: 10px;
+}
+
+.zoneBar {
+  height: 12px;
+  width: calc(var(--w) * 100%);
+  min-width: 2px;
+  background: var(--series-1);
+  border-radius: 0 3px 3px 0;
+}
+
+.zoneN {
+  text-align: right;
   color: var(--ink-2);
 }

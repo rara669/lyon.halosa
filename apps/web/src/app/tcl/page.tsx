@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Ago } from "@/components/Ago";
+import { AlertGroups } from "@/components/AlertGroups";
+import { Board, type BoardRow } from "@/components/board/Board";
 import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { BarChart } from "@/components/charts/BarChart";
 import { LineChart } from "@/components/charts/LineChart";
-import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
+import { LineBadge } from "@/components/LineBadge";
+import { Grid, PageBody, PageHeader, Section } from "@/components/PageHeader";
 import type { SearchParams } from "@/components/RangeFilter";
-import { StatRow, StatTile, StatusDot } from "@/components/StatTile";
 import { fmtNumber, fmtPercent } from "@/lib/format";
 import {
   getAlertsByLine,
@@ -21,6 +22,7 @@ import {
   getTclNetworkStatus,
   getTclNetworkSummary,
   type LineFrequency,
+  type LinePunctuality,
 } from "@/lib/queries";
 import styles from "./tcl.module.css";
 
@@ -33,19 +35,22 @@ const DAY_TYPES = [
   { key: "dimanche", label: "Dimanche" },
 ] as const;
 
-function LineBadge({ code, color }: { code: string; color: string | null }) {
-  return (
-    <span className={styles.badge}>
-      <span className={styles.swatch} style={{ background: color ?? "var(--axis)" }} aria-hidden="true" />
-      {code}
-    </span>
-  );
-}
+const SOURCE_LABEL = {
+  grandlyon: "source officielle data.grandlyon.com",
+  bus_tracker: "flux GTFS-RT bus-tracker.fr (dérivé des données SIRI de SYTRAL Mobilités)",
+} as const;
 
 export default function TclPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader eyebrow="Transports · TCL" title="Le réseau TCL à la loupe">
+      <PageHeader
+        title="Le réseau TCL à la loupe"
+        board={
+          <Suspense fallback={<p className={styles.boardWait}>Chargement du tableau…</p>}>
+            <TclBoard />
+          </Suspense>
+        }
+      >
         <p>
           Métro, tram, funiculaire et ~800 lignes de bus : l&apos;état du trafic, l&apos;offre
           théorique (horaires GTFS) et la ponctualité mesurée en temps réel.
@@ -56,93 +61,134 @@ export default function TclPage({ searchParams }: { searchParams: SearchParams }
           <NetworkSection />
         </Suspense>
 
-        <h2 className={styles.h2} id="trafic">Trafic</h2>
-        <Suspense fallback={<CardSkeleton title="Trafic" />}>
-          <TrafficSection />
-        </Suspense>
+        <Section id="trafic" title="Trafic" lede="Perturbations en cours et lignes les plus souvent touchées.">
+          <Suspense fallback={<CardSkeleton title="Trafic" />}>
+            <TrafficSection />
+          </Suspense>
+        </Section>
 
-        <h2 className={styles.h2} id="horaires">Horaires et offre</h2>
-        <Suspense fallback={<CardSkeleton title="Horaires" />}>
-          <ScheduleSection searchParams={searchParams} />
-        </Suspense>
+        <Section
+          id="horaires"
+          title="Horaires et offre"
+          lede="Offre théorique calculée depuis le GTFS, selon les vraies règles de calendrier."
+        >
+          <Suspense fallback={<CardSkeleton title="Horaires" />}>
+            <ScheduleSection searchParams={searchParams} />
+          </Suspense>
+        </Section>
 
-        <h2 className={styles.h2} id="ponctualite">Ponctualité</h2>
-        <Suspense fallback={<CardSkeleton title="Ponctualité" />}>
-          <PunctualitySection />
-        </Suspense>
+        <Section
+          id="ponctualite"
+          title="Ponctualité"
+          lede="Retard de chaque course suivie en temps réel, ligne par ligne, sur les 7 derniers jours."
+        >
+          <Suspense fallback={<CardSkeleton title="Ponctualité" />}>
+            <PunctualitySection />
+          </Suspense>
+        </Section>
       </PageBody>
     </>
   );
 }
 
-const SOURCE_LABEL = {
-  grandlyon: "source officielle data.grandlyon.com",
-  bus_tracker: "flux GTFS-RT bus-tracker.fr (dérivé des données SIRI de SYTRAL Mobilités)",
-} as const;
+/** Tableau du bandeau : le réseau en ce moment, relevé par relevé. */
+async function TclBoard() {
+  const [status, alerts] = await Promise.all([getTclNetworkStatus(), getCurrentAlerts()]);
+  if (!status) {
+    return (
+      <p className={styles.boardWait}>
+        Temps réel indisponible pour l&apos;instant : le flux est relu toutes les 2 minutes.
+      </p>
+    );
+  }
+  const shortTerm = (alerts ?? []).filter((a) => a.is_short_term);
+  const nLines = new Set(shortTerm.map((a) => a.line_code)).size;
+  const onTime = status.on_time_share ?? 0;
+  const rows: BoardRow[] = [
+    {
+      key: "vehicules",
+      time: status.refreshed_at,
+      label: "Véhicules en circulation",
+      value: fmtNumber(status.n_vehicles),
+      detail: "bus, trams et métros suivis par GTFS-RT",
+      state: { tone: "ok", label: "Suivis" },
+    },
+    {
+      key: "heure",
+      time: status.refreshed_at,
+      label: "Courses à l'heure",
+      value: fmtPercent(status.on_time_share),
+      detail: "entre 1 min d'avance et 3 min de retard",
+      state: onTime >= 0.8 ? { tone: "ok", label: "Ponctuel" } : { tone: "late", label: "Retards" },
+    },
+    {
+      key: "retard",
+      time: status.refreshed_at,
+      label: "Retard moyen",
+      value: fmtNumber(status.avg_delay_min, 1),
+      unit: "min",
+      detail: `sur ${fmtNumber(status.n_trips)} courses · ${fmtNumber(status.n_trips_over_5min)} à plus de 5 min`,
+      state:
+        (status.avg_delay_min ?? 0) <= 3 ? { tone: "ok", label: "Normal" } : { tone: "late", label: "Élevé" },
+    },
+    {
+      key: "perturbations",
+      time: status.refreshed_at,
+      label: "Perturbations en cours",
+      value: fmtNumber(shortTerm.length),
+      detail: shortTerm.length ? `${nLines} lignes concernées` : "aucune alerte ponctuelle",
+      state:
+        shortTerm.length === 0 ? { tone: "ok", label: "Trafic normal" } : { tone: "late", label: "Perturbé" },
+      href: "/tcl#trafic",
+    },
+  ];
+  return <Board rows={rows} caption="Le réseau TCL en ce moment" />;
+}
 
 async function NetworkSection() {
-  const [summary, status] = await Promise.all([getTclNetworkSummary(), getTclNetworkStatus()]);
+  const summary = await getTclNetworkSummary();
   if (!summary) return <Unavailable />;
   const byMode = Object.fromEntries(summary.modes.map((m) => [m.mode_label, m.n_lines]));
 
   return (
-    <>
-      <Card title="Le réseau en chiffres" subtitle="Référentiels open data, mis à jour chaque nuit">
-        <StatRow>
-          <StatTile
-            label="Lignes"
-            value={fmtNumber(summary.modes.reduce((s, m) => s + m.n_lines, 0))}
-            detail={`${byMode["Métro"] ?? 0} métro · ${byMode["Funiculaire"] ?? 0} funiculaire · ${byMode["Tramway"] ?? 0} tram · ${byMode["Bus"] ?? 0} bus`}
-          />
-          <StatTile
-            label="Arrêts"
-            value={fmtNumber(summary.n_stops)}
-            detail={`dont ${fmtNumber(summary.n_rail_stops)} stations métro/tram`}
-          />
-          <StatTile
-            label="Arrêts accessibles PMR"
-            value={fmtPercent(summary.n_stops ? summary.n_accessible_stops / summary.n_stops : null)}
-            detail={`${fmtNumber(summary.n_accessible_stops)} arrêts`}
-          />
-          <StatTile
-            label="Parcs relais"
-            value={fmtNumber(summary.n_park_rides)}
-            detail={`${fmtNumber(summary.park_ride_capacity)} places de stationnement`}
-          />
-        </StatRow>
-      </Card>
-      {status && (
-        <Card
-          title="Le réseau en ce moment"
-          subtitle={`Temps réel : ${SOURCE_LABEL.bus_tracker}`}
-          aside={<Ago date={status.refreshed_at} />}
-        >
-          <StatRow>
-            <StatTile label="Véhicules en circulation" value={fmtNumber(status.n_vehicles)} />
-            <StatTile
-              label="Courses à l'heure"
-              value={fmtPercent(status.on_time_share)}
-              detail="entre 1 min d'avance et 3 min de retard"
-            />
-            <StatTile
-              label="Retard moyen"
-              value={`${fmtNumber(status.avg_delay_min, 1)} min`}
-              detail={`sur ${fmtNumber(status.n_trips)} courses`}
-            />
-            <StatTile
-              label="Plus de 5 min de retard"
-              value={fmtNumber(status.n_trips_over_5min)}
-              detail="courses"
-            />
-          </StatRow>
-        </Card>
-      )}
-      <p className={styles.more}>
-        <Link href="/#carte">
-          Voir le réseau en direct sur la carte : rames de métro, trams, bus, arrêts →
-        </Link>
-      </p>
-    </>
+    <Card
+      title="Le réseau en chiffres"
+      subtitle="Référentiels open data, mis à jour chaque nuit"
+      aside={<Link href="/#carte">Voir le réseau en direct sur la carte</Link>}
+    >
+      <table className={styles.table}>
+        <caption className="visually-hidden">Le réseau TCL en chiffres</caption>
+        <tbody>
+          <tr>
+            <th scope="row">Lignes</th>
+            <td className={`${styles.num} ${styles.big}`}>
+              {fmtNumber(summary.modes.reduce((s, m) => s + m.n_lines, 0))}
+            </td>
+            <td className={styles.muted}>
+              {byMode["Métro"] ?? 0} métro · {byMode["Funiculaire"] ?? 0} funiculaire ·{" "}
+              {byMode["Tramway"] ?? 0} tram · {byMode["Bus"] ?? 0} bus
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">Arrêts</th>
+            <td className={`${styles.num} ${styles.big}`}>{fmtNumber(summary.n_stops)}</td>
+            <td className={styles.muted}>dont {fmtNumber(summary.n_rail_stops)} stations métro et tram</td>
+          </tr>
+          <tr>
+            <th scope="row">Accessibles PMR</th>
+            <td className={`${styles.num} ${styles.big}`}>
+              {fmtPercent(summary.n_stops ? summary.n_accessible_stops / summary.n_stops : null)}
+            </td>
+            <td className={styles.muted}>{fmtNumber(summary.n_accessible_stops)} arrêts</td>
+          </tr>
+          <tr>
+            <th scope="row">Parcs relais</th>
+            <td className={`${styles.num} ${styles.big}`}>{fmtNumber(summary.n_park_rides)}</td>
+            <td className={styles.muted}>{fmtNumber(summary.park_ride_capacity)} places de stationnement</td>
+          </tr>
+        </tbody>
+      </table>
+    </Card>
   );
 }
 
@@ -159,43 +205,29 @@ async function TrafficSection() {
   const shortTerm = alerts.filter((a) => a.is_short_term);
   const longTerm = alerts.filter((a) => !a.is_short_term);
   const source = alerts[0]?.source;
+  // Si toutes les lignes du classement sont à égalité (ex. grève : 100 % partout),
+  // une barre par ligne n'apprend rien : on le dit et on liste les lignes.
+  const shares = byLine.map((l) => l.disrupted_share);
+  const flat = shares.length > 1 && Math.max(...shares) - Math.min(...shares) < 0.02;
 
   return (
-    <Grid min={400}>
+    <Grid min={420}>
       <Card
         title="Perturbations en cours"
-        subtitle={source ? `Alertes ponctuelles (3 jours au plus) — ${SOURCE_LABEL[source]}` : undefined}
+        subtitle={source ? `Alertes ponctuelles (3 jours au plus) · ${SOURCE_LABEL[source]}` : undefined}
       >
-        {shortTerm.length === 0 ? (
-          <EmptyState>
-            <StatusDot tone="good">Aucune perturbation ponctuelle en cours.</StatusDot>
-          </EmptyState>
-        ) : (
-          <ul className={styles.alerts}>
-            {shortTerm.slice(0, 15).map((a) => (
-              <li key={a.alert_key}>
-                <LineBadge code={a.line_code ?? "arrêt"} color={a.color_hex} />
-                <span>{a.title ?? a.alert_type}</span>
-              </li>
-            ))}
-            {shortTerm.length > 15 && (
-              <li className={styles.muted}>+ {shortTerm.length - 15} autres perturbations</li>
-            )}
-          </ul>
-        )}
+        <AlertGroups
+          alerts={shortTerm}
+          limit={8}
+          badgeLimit={24}
+          emptyText="Aucune perturbation ponctuelle en cours."
+        />
         {longTerm.length > 0 && (
           <details className={styles.details}>
             <summary>
               {fmtNumber(longTerm.length)} informations de longue durée (travaux, déviations…)
             </summary>
-            <ul className={styles.alerts}>
-              {longTerm.slice(0, 40).map((a) => (
-                <li key={a.alert_key}>
-                  <LineBadge code={a.line_code ?? "arrêt"} color={a.color_hex} />
-                  <span>{a.title ?? a.alert_type}</span>
-                </li>
-              ))}
-            </ul>
+            <AlertGroups alerts={longTerm} limit={20} badgeLimit={24} />
           </details>
         )}
       </Card>
@@ -203,7 +235,21 @@ async function TrafficSection() {
         title="Lignes les plus perturbées"
         subtitle="Part du temps avec une perturbation ponctuelle, depuis le début de la collecte (30 j max)"
       >
-        {byLine.length > 0 ? (
+        {byLine.length === 0 ? (
+          <EmptyState>Pas encore assez d&apos;historique.</EmptyState>
+        ) : flat ? (
+          <>
+            <EmptyState label="Ex æquo">
+              Ces {byLine.length} lignes sont toutes perturbées {fmtPercent(shares[0])} du temps depuis
+              le début de la collecte : le classement se départagera avec plus d&apos;historique.
+            </EmptyState>
+            <p className={styles.badgeRow}>
+              {byLine.map((l) => (
+                <LineBadge key={l.line_code} code={l.line_code} color={l.color_hex} />
+              ))}
+            </p>
+          </>
+        ) : (
           <BarChart
             caption="Lignes TCL les plus souvent perturbées"
             rows={byLine.map((l) => ({
@@ -213,11 +259,9 @@ async function TrafficSection() {
             series={[{ key: "share", label: "Part du temps perturbée", color: "var(--series-1)" }]}
             valueFormat="percent"
           />
-        ) : (
-          <EmptyState>Pas encore assez d&apos;historique.</EmptyState>
         )}
         <p className={styles.more}>
-          <Link href="/historique/tcl">Historique des perturbations →</Link>
+          <Link href="/historique/tcl">Historique des perturbations</Link>
         </p>
       </Card>
     </Grid>
@@ -265,7 +309,6 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
 
   return (
     <>
-      <p className={styles.muted}>Source : {feedLabel}.</p>
       <form className={styles.picker} action="/tcl#horaires">
         <label htmlFor="ligne">Ligne</label>
         <select id="ligne" name="ligne" defaultValue={selected.line_code}>
@@ -276,12 +319,13 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
             </option>
           ))}
         </select>
-        <button type="submit">Afficher</button>
+        <button type="submit">Afficher les horaires</button>
+        <span className={styles.source}>Source : {feedLabel}</span>
       </form>
 
       <Grid min={420}>
         <Card
-          title={`Fréquence — ${selected.mode_label} ${selected.line_code}`}
+          title={`Fréquence · ${selected.mode_label} ${selected.line_code}`}
           subtitle="Départs par heure depuis le terminus (moyenne des deux sens)"
         >
           {frequencyRows.length > 0 ? (
@@ -308,9 +352,15 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
               <thead>
                 <tr>
                   <th scope="col">Jour</th>
-                  <th scope="col">Premier</th>
-                  <th scope="col">Dernier</th>
-                  <th scope="col">Départs</th>
+                  <th scope="col" className={styles.num}>
+                    Premier
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    Dernier
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    Départs
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -318,12 +368,13 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
                   const s = schedule.spans.find((x) => x.day_type === d.key);
                   return (
                     <tr key={d.key}>
-                      <td>{d.label}</td>
-                      <td className="tabular">{s?.first_departure ?? "–"}</td>
-                      <td className="tabular">
-                        {s ? `${s.last_departure}${s.last_departure_s >= 86400 ? " (nuit)" : ""}` : "–"}
+                      <th scope="row">{d.label}</th>
+                      <td className={`${styles.num} ${styles.big}`}>{s?.first_departure ?? "–"}</td>
+                      <td className={`${styles.num} ${styles.big}`}>
+                        {s ? s.last_departure : "–"}
+                        {s && s.last_departure_s >= 86400 && <span className={styles.night}> nuit</span>}
                       </td>
-                      <td className="tabular">{s ? fmtNumber(s.n_departures) : "pas de service"}</td>
+                      <td className={styles.num}>{s ? fmtNumber(s.n_departures) : "pas de service"}</td>
                     </tr>
                   );
                 })}
@@ -343,22 +394,25 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
           <EmptyState>Aucune ligne ne circule après 0 h 30 aux dates de référence.</EmptyState>
         ) : (
           <ul className={styles.nightList}>
-            {[...nightByLine.values()].map((n) => (
-              <li key={n.line_code}>
-                <Link href={`/tcl?ligne=${encodeURIComponent(n.line_code)}#horaires`}>
-                  <LineBadge code={n.line_code} color={n.color_hex} />
-                </Link>
-                <span className={styles.muted}>
-                  dernier départ {n.last_departure} ({n.day_type})
-                </span>
-              </li>
-            ))}
+            {[...nightByLine.values()]
+              .sort((a, b) => b.last_departure.localeCompare(a.last_departure))
+              .map((n) => (
+                <li key={n.line_code}>
+                  <Link href={`/tcl?ligne=${encodeURIComponent(n.line_code)}#horaires`} aria-label={`Horaires de la ligne ${n.line_code}`}>
+                    <LineBadge code={n.line_code} color={n.color_hex} />
+                  </Link>
+                  <span className={styles.nightTime}>{n.last_departure}</span>
+                  <span className={styles.muted}>{n.day_type}</span>
+                </li>
+              ))}
           </ul>
         )}
       </Card>
     </>
   );
 }
+
+const PUNCTUALITY_TOP = 15;
 
 async function PunctualitySection() {
   const rows = await getPunctuality();
@@ -372,70 +426,125 @@ async function PunctualitySection() {
     );
   }
   const source = rows[0].source;
+  // Colonnes de régularité : seulement si la source les fournit (source officielle)
+  const hasHeadway = rows.some((r) => r.avg_observed_headway_min != null || r.headway_cv != null);
+  const sorted = [...rows].sort((a, b) => (a.on_time_share ?? 1) - (b.on_time_share ?? 1));
+  const top = sorted.slice(0, PUNCTUALITY_TOP);
+  const rest = sorted.slice(PUNCTUALITY_TOP);
+  const total = rows.reduce((s, r) => s + r.n_courses, 0);
+
   return (
     <Card
-      title="Ponctualité par ligne, 7 derniers jours"
+      title="Les lignes les moins ponctuelles"
       subtitle={
         source === "grandlyon"
-          ? "Grands pôles suivis — prochains passages officiels comparés aux horaires GTFS"
-          : `Tout le réseau — retard de chaque course, ${SOURCE_LABEL.bus_tracker}`
+          ? "Grands pôles suivis · prochains passages officiels comparés aux horaires GTFS"
+          : `${fmtNumber(rows.length)} lignes, ${fmtNumber(total)} courses suivies · ${SOURCE_LABEL.bus_tracker}`
       }
     >
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Ligne</th>
-              <th scope="col">Courses suivies</th>
-              <th scope="col">Retard moyen</th>
-              <th scope="col">À l&apos;heure</th>
-              <th scope="col">Retard pris</th>
-              <th scope="col">Intervalle observé</th>
-              <th scope="col">Régularité</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const cv = r.headway_cv;
-              return (
-                <tr key={r.line_code}>
-                  <td>
-                    <LineBadge code={r.line_code} color={r.color_hex} />
-                  </td>
-                  <td className="tabular">{fmtNumber(r.n_courses)}</td>
-                  <td className="tabular">
-                    {r.avg_delay_min == null ? "–" : `${fmtNumber(r.avg_delay_min, 1)} min`}
-                  </td>
-                  <td className="tabular">{fmtPercent(r.on_time_share)}</td>
-                  <td className="tabular">
-                    {r.avg_drift_min == null ? "–" : `${fmtNumber(r.avg_drift_min, 1)} min`}
-                  </td>
-                  <td className="tabular">
-                    {r.avg_observed_headway_min == null ? "–" : `${fmtNumber(r.avg_observed_headway_min, 1)} min`}
-                  </td>
-                  <td>
-                    {cv == null ? (
-                      "–"
-                    ) : (
-                      <StatusDot tone={cv < 0.3 ? "good" : cv < 0.6 ? "warning" : "critical"}>
-                        {cv < 0.3 ? "Régulière" : cv < 0.6 ? "Irrégulière" : "Passages en paquets"}
-                      </StatusDot>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className={styles.more}>
-        « Retard moyen » = retard de chaque course en fin de suivi (heure estimée − horaire
-        théorique) ; « à l&apos;heure » = entre 1 min d&apos;avance et 3 min de retard.
-        « Retard pris » = évolution du retard pendant le suivi de la course. Régularité :
-        disponible avec la source officielle (intervalles entre passages aux arrêts suivis).
-        Régularité = variabilité des intervalles entre passages (coefficient de variation). Recalculé
-        chaque heure par dbt.
-      </p>
+      <PunctualityTable rows={top} hasHeadway={hasHeadway} />
+      {rest.length > 0 && (
+        <details className={styles.details}>
+          <summary>Voir les {fmtNumber(rest.length)} autres lignes</summary>
+          <PunctualityTable rows={rest} hasHeadway={hasHeadway} />
+        </details>
+      )}
+      <dl className={styles.method}>
+        <div>
+          <dt>À l&apos;heure</dt>
+          <dd>entre 1 min d&apos;avance et 3 min de retard.</dd>
+        </div>
+        <div>
+          <dt>Retard moyen</dt>
+          <dd>heure estimée − horaire théorique, en fin de suivi de la course.</dd>
+        </div>
+        <div>
+          <dt>Retard pris</dt>
+          <dd>évolution du retard pendant le suivi de la course.</dd>
+        </div>
+        {hasHeadway && (
+          <div>
+            <dt>Régularité</dt>
+            <dd>variabilité des intervalles entre passages (coefficient de variation).</dd>
+          </div>
+        )}
+        <div>
+          <dt>Calcul</dt>
+          <dd>recalculé chaque heure par dbt.</dd>
+        </div>
+      </dl>
     </Card>
+  );
+}
+
+function PunctualityTable({ rows, hasHeadway }: { rows: LinePunctuality[]; hasHeadway: boolean }) {
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th scope="col">Ligne</th>
+            <th scope="col" className={styles.barCol}>
+              À l&apos;heure
+            </th>
+            <th scope="col" className={styles.num}>
+              Retard moyen
+            </th>
+            <th scope="col" className={styles.num}>
+              Retard pris
+            </th>
+            <th scope="col" className={styles.num}>
+              Courses
+            </th>
+            {hasHeadway && (
+              <>
+                <th scope="col" className={styles.num}>
+                  Intervalle
+                </th>
+                <th scope="col">Régularité</th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const share = r.on_time_share ?? 0;
+            const cv = r.headway_cv;
+            return (
+              <tr key={r.line_code}>
+                <th scope="row">
+                  <LineBadge code={r.line_code} color={r.color_hex} />
+                </th>
+                <td className={styles.barCol}>
+                  <span className={styles.share}>
+                    <span className={styles.shareN}>{fmtPercent(r.on_time_share)}</span>
+                    <span className={styles.track} aria-hidden="true">
+                      <span className={styles.fill} style={{ width: `${share * 100}%` }} />
+                    </span>
+                  </span>
+                </td>
+                <td className={styles.num}>
+                  {r.avg_delay_min == null ? "–" : `${fmtNumber(r.avg_delay_min, 1)} min`}
+                </td>
+                <td className={styles.num}>
+                  {r.avg_drift_min == null ? "–" : `${fmtNumber(r.avg_drift_min, 1)} min`}
+                </td>
+                <td className={styles.num}>{fmtNumber(r.n_courses)}</td>
+                {hasHeadway && (
+                  <>
+                    <td className={styles.num}>
+                      {r.avg_observed_headway_min == null ? "–" : `${fmtNumber(r.avg_observed_headway_min, 1)} min`}
+                    </td>
+                    <td>
+                      {cv == null ? "–" : cv < 0.3 ? "Régulière" : cv < 0.6 ? "Irrégulière" : "Passages en paquets"}
+                    </td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

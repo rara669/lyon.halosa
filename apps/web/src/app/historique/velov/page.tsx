@@ -14,7 +14,7 @@ const OPTIONS = [1, 7, 30];
 export default function VelovHistoryPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader eyebrow="Historique · Vélo'v" title="Le pouls du réseau Vélo'v">
+      <PageHeader title="Le pouls du réseau Vélo'v">
         <p>
           Un relevé des ~460 stations toutes les 5 minutes, agrégé par heure. Quand la part de
           vélos en station baisse, c&apos;est que les Lyonnais roulent : on voit les heures de
