@@ -10,6 +10,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /opt/dagster/app
 
+# Client PostgreSQL 17 (pg_dump / pg_restore) pour les sauvegardes — même
+# version majeure que le serveur, fournie directement par Debian 13.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+
 # 1) Dépendances d'abord : cette couche reste en cache tant que
 #    pyproject.toml ne change pas (rebuilds beaucoup plus rapides).
 COPY pyproject.toml ./

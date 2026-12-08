@@ -22,7 +22,7 @@ from lyon_pipelines.config import (
     tcl_watched_stop_names,
     wfs_params,
 )
-from lyon_pipelines.gtfs import load_gtfs
+from lyon_pipelines.gtfs import LOADER_VERSION, ensure_gtfs_tables, load_gtfs
 from lyon_pipelines.resources import HttpClientResource, PostgresResource
 from lyon_pipelines.resources.http import build_url
 
@@ -187,10 +187,12 @@ def tcl_gtfs(
     with postgres.connect() as conn:
         exists = conn.execute("SELECT to_regclass('raw.gtfs_feed_info')").fetchone()[0]
         if exists:
+            ensure_gtfs_tables(conn)  # ajoute les colonnes récentes (loader_version)
             last = conn.execute(
-                "SELECT sha256 FROM raw.gtfs_feed_info ORDER BY loaded_at DESC LIMIT 1"
+                "SELECT sha256, loader_version FROM raw.gtfs_feed_info "
+                "ORDER BY loaded_at DESC LIMIT 1"
             ).fetchone()
-            if last and last[0] == digest:
+            if last and last[0] == digest and last[1] == LOADER_VERSION:
                 context.log.info("GTFS inchangé depuis le dernier chargement : rien à faire.")
                 return dg.MaterializeResult(
                     metadata={"changed": False, "source": source, "sha256": digest[:12]}
@@ -199,9 +201,10 @@ def tcl_gtfs(
     with postgres.connect() as conn:
         counts = load_gtfs(conn, data, keep_stop_ids=keep)
         conn.execute(
-            "INSERT INTO raw.gtfs_feed_info (sha256, size_bytes, row_counts, source) "
-            "VALUES (%s, %s, %s, %s)",
-            (digest, len(data), Jsonb(counts), source),
+            "INSERT INTO raw.gtfs_feed_info "
+            "(sha256, size_bytes, row_counts, source, loader_version) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (digest, len(data), Jsonb(counts), source, LOADER_VERSION),
         )
     context.log.info(f"GTFS chargé depuis {source} : {counts}")
     return dg.MaterializeResult(

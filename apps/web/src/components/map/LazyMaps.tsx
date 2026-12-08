@@ -12,7 +12,3 @@ export const NightlifeMap = dynamic(() => import("./NightlifeMap"), {
   ssr: false,
   loading: placeholder,
 });
-export const TclNetworkMap = dynamic(() => import("./TclNetworkMap"), {
-  ssr: false,
-  loading: placeholder,
-});

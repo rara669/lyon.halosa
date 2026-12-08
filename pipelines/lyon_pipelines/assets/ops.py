@@ -33,6 +33,7 @@ RAW_RETENTION: dict[str, tuple[str, int]] = {
     "tcl_rt_vehicles": ("days", 1),
     "tcl_rt_alerts": ("days", 14),
     "weather_forecast": ("days", 30),
+    "air_quality": ("days", 30),
     "events_openagenda": ("days", 30),
     "tcl_stops": ("snapshots", 2),
     "tcl_lines": ("snapshots", 2),

@@ -31,6 +31,7 @@ models:
       +schema: staging
       +materialized: view
       meteo: { +meta: { category: meteo } }
+      air: { +meta: { category: air } }
       velov: { +meta: { category: velov } }
       tcl: { +meta: { category: tcl } }
       geo: { +meta: { category: geo } }

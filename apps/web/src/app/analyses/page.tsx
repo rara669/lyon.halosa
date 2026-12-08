@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { BarChart } from "@/components/charts/BarChart";
 import { LineChart } from "@/components/charts/LineChart";
 import { NightlifeMap } from "@/components/map/LazyMaps";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
-import { fmtNumber, fmtSigned } from "@/lib/format";
+import { StatRow, StatTile } from "@/components/StatTile";
+import { fmtNumber, fmtPercent, fmtSigned } from "@/lib/format";
 import {
+  getAirVsWeather,
+  getDelayByHour,
   getDisruptionsVsWeather,
+  getForecastAccuracy,
+  getVelovAtRisk,
   getNightlifeByZone,
   getNightlifeVenues,
   getVelovHourlyProfile,
   getVelovWeatherEffect,
+  type AirWeatherEffect,
   type DisruptionWeather,
 } from "@/lib/queries";
 import styles from "./analyses.module.css";
@@ -47,6 +54,41 @@ export default function AnalysesPage() {
             <TclWeather />
           </Suspense>
         </section>
+
+        <section className={styles.section} id="prevision-velov" aria-labelledby="prevision">
+          <h2 id="prevision" className={styles.h2}>
+            Trouvera-t-on un Vélo&apos;v dans une heure ?
+          </h2>
+          <Suspense fallback={<CardSkeleton title="Chargement…" />}>
+            <VelovForecast />
+          </Suspense>
+        </section>
+
+        <section className={styles.section} id="retards-tcl" aria-labelledby="retards">
+          <h2 id="retards" className={styles.h2}>
+            À quelle heure les TCL prennent-ils du retard ?
+          </h2>
+          <Suspense fallback={<CardSkeleton title="Chargement…" />}>
+            <TclDelays />
+          </Suspense>
+        </section>
+
+        <section className={styles.section} id="air-meteo" aria-labelledby="air">
+          <h2 id="air" className={styles.h2}>
+            Le vent et la pluie nettoient-ils l&apos;air lyonnais ?
+          </h2>
+          <Suspense fallback={<CardSkeleton title="Chargement…" />}>
+            <AirWeather />
+          </Suspense>
+        </section>
+
+        <Card title="Fête des Lumières et jours fériés" subtitle="Effet des jours particuliers sur la ville">
+          <p className={styles.prose}>
+            Vélo&apos;v et retards TCL heure par heure pendant la Fête des Lumières, comparés au
+            même jour de la semaine sur les semaines ordinaires.{" "}
+            <Link href="/analyses/jours-speciaux">Voir l&apos;analyse →</Link>
+          </p>
+        </Card>
 
         <section className={styles.section} id="vie-nocturne" aria-labelledby="nuit">
           <h2 id="nuit" className={styles.h2}>
@@ -249,6 +291,208 @@ async function Nightlife() {
               </tbody>
             </table>
           </div>
+        </Card>
+      </Grid>
+    </>
+  );
+}
+
+const MIN_PREDICTIONS = 500; // en dessous, le score n'est pas encore significatif
+
+async function VelovForecast() {
+  const [accuracy, atRisk] = await Promise.all([getForecastAccuracy(), getVelovAtRisk(8)]);
+  if (!accuracy || !atRisk) return <Unavailable />;
+  const global = accuracy.find((a) => a.scope === "global");
+  const byHour = accuracy.filter((a) => a.scope === "heure" && a.hour_of_day !== null);
+  const scored = (global?.n_predictions ?? 0) >= MIN_PREDICTIONS;
+
+  return (
+    <>
+      <Card title="Méthode et précision" subtitle="Évaluation sans fuite de données (backtest)">
+        <p className={styles.prose}>
+          La prévision part de la situation actuelle de chaque station et lui ajoute sa{" "}
+          <strong>variation habituelle</strong> entre cette heure et la suivante (même type de
+          jour). Pour la juger honnêtement, chaque jour passé est rejoué en ne laissant au modèle
+          que les jours <em>précédents</em>, puis comparé à la méthode naïve « ce sera comme
+          maintenant ». L&apos;erreur est l&apos;écart moyen, en vélos, avec la réalité.
+        </p>
+        {scored && global ? (
+          <StatRow>
+            <StatTile label="Erreur du modèle" value={`${fmtNumber(global.model_mae, 2)} vélo`} />
+            <StatTile label="Erreur naïve" value={`${fmtNumber(global.naive_mae, 2)} vélo`} />
+            <StatTile
+              label="Gain"
+              value={fmtPercent(global.improvement, 1)}
+              detail={`${fmtNumber(global.n_predictions)} prévisions évaluées`}
+            />
+          </StatRow>
+        ) : (
+          <p className={styles.finding}>
+            Pas encore assez d&apos;historique pour noter le modèle (
+            {fmtNumber(global?.n_predictions ?? 0)} prévision(s) évaluable(s), il en faut{" "}
+            {fmtNumber(MIN_PREDICTIONS)}) : il faut au moins deux journées du même type pour
+            qu&apos;une station ait une « habitude ». En attendant, les prévisions valent la
+            situation actuelle.
+          </p>
+        )}
+      </Card>
+      <Grid min={400}>
+        {scored && byHour.length > 0 && (
+          <Card title="Gain par heure de la journée" subtitle="Le modèle aide surtout aux heures de pointe">
+            <LineChart
+              caption="Erreur moyenne du modèle et de la méthode naïve selon l'heure"
+              data={byHour}
+              x="hour_of_day"
+              series={[
+                { key: "model_mae", label: "Modèle", color: "var(--series-1)" },
+                { key: "naive_mae", label: "Naïf", color: "var(--series-2)" },
+              ]}
+              xFormat="hourOfDay"
+              yFormat="dec2"
+            />
+          </Card>
+        )}
+        <Card title="Risque de station vide dans l'heure" subtitle="Prévision la plus basse en ce moment">
+          {atRisk.length === 0 ? (
+            <EmptyState>Aucune station n&apos;a encore d&apos;historique suffisant.</EmptyState>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Station</th>
+                    <th scope="col">Maintenant</th>
+                    <th scope="col">Dans 1 h</th>
+                    <th scope="col">Vide d&apos;habitude</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {atRisk.map((s) => (
+                    <tr key={s.station_number}>
+                      <td>{s.station_name}</td>
+                      <td className="tabular">{fmtNumber(s.available_bikes)}</td>
+                      <td className="tabular">{fmtNumber(s.predicted_bikes_1h, 1)}</td>
+                      <td className="tabular">
+                        {s.usual_empty_probability_1h === null
+                          ? "–"
+                          : fmtPercent(s.usual_empty_probability_1h)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className={styles.prose}>
+            Prévision de toutes les stations en JSON : <code>/api/velov/forecast</code>.
+          </p>
+        </Card>
+      </Grid>
+    </>
+  );
+}
+
+async function TclDelays() {
+  const rows = await getDelayByHour();
+  if (!rows) return <Unavailable />;
+  const weekday = rows.filter((r) => r.day_type === "semaine");
+  if (weekday.length === 0) {
+    return <EmptyState>Pas encore de retards observés en semaine.</EmptyState>;
+  }
+  // une ligne par heure, une colonne par mode (retard en minutes)
+  const modes = [...new Set(weekday.map((r) => r.mode_label))].sort();
+  const byHour = new Map<number, Record<string, number>>();
+  for (const r of weekday) {
+    const row = byHour.get(r.hour_of_day) ?? { hour_of_day: r.hour_of_day };
+    row[r.mode_label] = r.avg_delay_s / 60;
+    byHour.set(r.hour_of_day, row);
+  }
+  const data = [...byHour.values()].sort((a, b) => a.hour_of_day - b.hour_of_day);
+  const total = weekday.reduce((s, r) => s + r.n_trips, 0);
+  const worst = weekday
+    .filter((r) => r.n_trips >= 30)
+    .reduce<(typeof weekday)[number] | null>(
+      (a, b) => (a === null || b.avg_delay_s > a.avg_delay_s ? b : a),
+      null,
+    );
+  const colors = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+
+  return (
+    <Card
+      title="Retard moyen en semaine, par heure"
+      subtitle={`${fmtNumber(total)} courses suivies sur 14 jours (GTFS-RT, tout le réseau)`}
+    >
+      <p className={styles.prose}>
+        Retard <strong>absolu</strong> : heure de passage estimée moins l&apos;horaire théorique
+        GTFS de la même course. Un test dbt vérifie à chaque run que le flux temps réel respecte
+        bien cette définition (accord ≥ 95 % à la minute près).
+      </p>
+      <LineChart
+        caption="Retard moyen des courses TCL en semaine selon l'heure, par mode"
+        data={data}
+        x="hour_of_day"
+        series={modes.map((m, i) => ({ key: m, label: m, color: colors[i % colors.length] }))}
+        xFormat="hourOfDay"
+        yFormat="minutes"
+      />
+      {worst && (
+        <p className={styles.finding}>
+          Heure la plus difficile : <strong>{worst.hour_of_day} h</strong> en {worst.mode_label.toLowerCase()}
+          , avec {fmtNumber(worst.avg_delay_s / 60, 1)} min de retard moyen et{" "}
+          {fmtPercent(worst.on_time_share)} de courses à l&apos;heure.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+const MIN_AIR_HOURS = 24;
+
+async function AirWeather() {
+  const rows = await getAirVsWeather();
+  if (!rows) return <Unavailable />;
+  const wind = rows.filter((r) => r.factor === "vent");
+  const rain = rows.filter((r) => r.factor === "pluie");
+  const hours = wind.reduce((s, r) => s + r.n_hours, 0);
+  if (hours < MIN_AIR_HOURS) {
+    return (
+      <EmptyState>
+        Historique encore trop court ({fmtNumber(hours)} h de mesures croisées avec la météo, il
+        en faut {MIN_AIR_HOURS}) : l&apos;analyse apparaîtra d&apos;elle-même.
+      </EmptyState>
+    );
+  }
+  const toRows = (list: AirWeatherEffect[]) =>
+    list.map((r) => ({ label: `${r.bucket} (${fmtNumber(r.n_hours)} h)`, values: { aqi: r.aqi_vs_same_hour } }));
+
+  return (
+    <>
+      <Card title="Méthode">
+        <p className={styles.prose}>
+          Le dioxyde d&apos;azote suit le trafic (pics le matin et le soir), et le vent ne souffle
+          pas pareil à toute heure. On compare donc chaque heure à la{" "}
+          <strong>moyenne de la même heure de la journée</strong> : un écart négatif signifie un
+          air plus propre que d&apos;habitude à cette heure-là.
+        </p>
+      </Card>
+      <Grid min={380}>
+        <Card title="Selon le vent" subtitle="Écart d'indice vs la même heure, toutes conditions">
+          <BarChart
+            caption="Écart de l'indice de qualité de l'air selon la force du vent"
+            rows={toRows(wind)}
+            series={[{ key: "aqi", label: "Écart d'indice", color: "var(--series-1)" }]}
+            valueFormat="dec1"
+            signed
+          />
+        </Card>
+        <Card title="Selon la pluie" subtitle="Écart d'indice vs la même heure, toutes conditions">
+          <BarChart
+            caption="Écart de l'indice de qualité de l'air selon les précipitations"
+            rows={toRows(rain)}
+            series={[{ key: "aqi", label: "Écart d'indice", color: "var(--series-2)" }]}
+            valueFormat="dec1"
+            signed
+          />
         </Card>
       </Grid>
     </>

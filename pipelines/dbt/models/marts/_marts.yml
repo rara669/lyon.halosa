@@ -1,32 +1,127 @@
 models:
   # ── Live (vues sur le dernier snapshot) ──────────────────────────────────
+  # Contrats (contract.enforced) sur les modèles lus par la page d'accueil et
+  # l'API : noms ET types de colonnes figés. Un changement qui casserait le site
+  # fait échouer `dbt build` (en CI) au lieu de casser la production.
   - name: live_weather_current
     description: Météo actuelle à Lyon (dernier relevé Open-Meteo).
+    config: { contract: { enforced: true } }
     columns:
-      - name: temperature_c
-        description: Température à 2 m (°C).
+      - { name: observed_at, data_type: "timestamp with time zone" }
+      - { name: temperature_c, data_type: numeric, description: "Température à 2 m (°C)." }
+      - { name: apparent_temperature_c, data_type: numeric }
+      - { name: relative_humidity_pct, data_type: numeric }
+      - { name: precipitation_mm, data_type: numeric }
+      - { name: weather_code, data_type: integer }
+      - { name: weather_label, data_type: text }
+      - { name: weather_emoji, data_type: text }
+      - { name: cloud_cover_pct, data_type: numeric }
+      - { name: wind_speed_kmh, data_type: numeric }
+      - { name: is_day, data_type: boolean }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
   - name: live_weather_daily
     description: Prévisions des 7 prochains jours.
   - name: live_weather_hourly
     description: Prévisions horaires des 24 prochaines heures.
   - name: live_velov_stations
     description: État actuel de chaque station Vélo'v.
+    config: { contract: { enforced: true } }
     columns:
       - name: station_number
+        data_type: integer
         data_tests: [unique, not_null]
+      - { name: station_name, data_type: text }
+      - { name: commune, data_type: text }
+      - { name: status, data_type: text }
+      - { name: capacity, data_type: integer }
+      - { name: available_bikes, data_type: integer }
+      - { name: available_ebikes, data_type: integer }
+      - { name: available_mechanical_bikes, data_type: integer }
+      - { name: available_stands, data_type: integer }
       - name: availability_state
+        data_type: text
         data_tests:
           - accepted_values:
               arguments:
                 values: [disponible, vide, pleine, fermée]
+      - { name: latitude, data_type: double precision }
+      - { name: longitude, data_type: double precision }
+      - { name: station_updated_at, data_type: "timestamp with time zone" }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
+  - name: live_velov_forecast
+    description: >
+      Prévision à 1 h des vélos disponibles par station (situation actuelle + variation
+      habituelle de la station). Précision mesurée dans mart_velov_forecast_accuracy.
+    config: { contract: { enforced: true } }
+    columns:
+      - name: station_number
+        data_type: integer
+        data_tests: [unique, not_null]
+      - { name: station_name, data_type: text }
+      - { name: commune, data_type: text }
+      - { name: capacity, data_type: integer }
+      - { name: available_bikes, data_type: integer }
+      - { name: availability_state, data_type: text }
+      - { name: latitude, data_type: double precision }
+      - { name: longitude, data_type: double precision }
+      - name: has_history
+        data_type: boolean
+        description: Faux si la station n'a pas encore d'historique à cette heure (prévision = situation actuelle).
+      - { name: predicted_bikes_1h, data_type: numeric }
+      - { name: usual_empty_probability_1h, data_type: numeric }
+      - { name: history_days, data_type: bigint }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
+  - name: live_air_quality
+    description: Qualité de l'air actuelle à Lyon (modèle CAMS via Open-Meteo), avec libellé de l'indice.
+    config: { contract: { enforced: true } }
+    columns:
+      - { name: observed_at, data_type: "timestamp with time zone" }
+      - { name: european_aqi, data_type: numeric }
+      - { name: aqi_label, data_type: text }
+      - { name: pm10_ugm3, data_type: numeric }
+      - { name: pm2_5_ugm3, data_type: numeric }
+      - { name: no2_ugm3, data_type: numeric }
+      - { name: o3_ugm3, data_type: numeric }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
   - name: live_velov_summary
     description: Totaux actuels du réseau Vélo'v (vélos, places, stations vides/pleines).
+    config: { contract: { enforced: true } }
+    columns:
+      - { name: n_stations, data_type: bigint }
+      - { name: n_open_stations, data_type: bigint }
+      - { name: n_empty_stations, data_type: bigint }
+      - { name: n_full_stations, data_type: bigint }
+      - { name: available_bikes, data_type: bigint }
+      - { name: available_ebikes, data_type: bigint }
+      - { name: available_stands, data_type: bigint }
+      - { name: total_capacity, data_type: bigint }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
   - name: live_tcl_alerts
     description: Alertes trafic TCL actuellement actives.
   - name: live_tcl_vehicles
     description: Véhicules TCL en circulation (position, ligne, retard courant), dernier relevé GTFS-RT.
+  - name: live_tcl_rail_trains
+    description: >
+      Rames de métro et funiculaire en circulation maintenant, d'après l'horaire GTFS (position
+      THÉORIQUE : aucune source publique ne donne la position réelle des rames). `schedule` =
+      [[secondes depuis minuit du jour de service, fraction du tracé, arrêt], …].
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+      - name: trace_code
+        data_tests:
+          - not_null
+          - relationships: { to: ref('map_tcl_rail_traces'), field: trace_code }
   - name: live_tcl_network_status
     description: Courses en circulation, retard moyen courant et part de courses à l'heure.
+    config: { contract: { enforced: true } }
+    columns:
+      - { name: n_trips, data_type: bigint }
+      - { name: n_vehicles, data_type: bigint }
+      - { name: avg_delay_min, data_type: numeric }
+      - { name: on_time_share, data_type: numeric }
+      - { name: n_trips_over_5min, data_type: bigint }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
   - name: live_tcl_passages
     description: Deux prochains passages par ligne et direction aux arrêts suivis.
 
@@ -59,6 +154,13 @@ models:
     columns:
       - name: line_code
         data_tests: [unique, not_null]
+  - name: map_tcl_rail_traces
+    description: >
+      Tracés exacts (non simplifiés) des lignes métro et funiculaire, un par sens : le « rail »
+      le long duquel le site anime les rames estimées.
+    columns:
+      - name: trace_code
+        data_tests: [unique, not_null]
   - name: map_tcl_lines
     description: Tracés GeoJSON simplifiés de toutes les lignes TCL, bus compris (carte du réseau).
     columns:
@@ -83,6 +185,15 @@ models:
         data_tests: [unique, not_null]
       - name: precipitation_bucket
         description: sec / bruine (< 1 mm) / pluie (≥ 1 mm).
+  - name: fct_air_quality_hourly
+    description: Qualité de l'air heure par heure (indice européen, PM10, PM2.5, NO₂, O₃), historique complet.
+    columns:
+      - name: observed_at
+        data_tests: [unique, not_null]
+      - name: european_aqi
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 500 }
   - name: fct_velov_station_hourly
     description: Disponibilité moyenne de chaque station Vélo'v par heure.
   - name: fct_velov_network_hourly
@@ -150,3 +261,23 @@ models:
       régularité), source officielle (arrêts suivis) ou GTFS-RT bus-tracker (tout le réseau).
   - name: mart_tcl_alerts_by_line
     description: Part du temps où chaque ligne a eu une perturbation ponctuelle (alerte ≤ 3 jours), sur 30 jours.
+  - name: mart_tcl_delay_by_hour
+    description: Retard absolu moyen, 90e centile et part à l'heure, par mode, type de jour et heure (14 jours, GTFS-RT).
+  - name: mart_velov_station_profile
+    description: Profil type de chaque station Vélo'v (vélos moyens, probabilité d'être vide) par type de jour et heure.
+  - name: mart_velov_forecast_accuracy
+    description: >
+      Backtest sans fuite de la prévision Vélo'v à 1 h : erreur absolue moyenne du modèle vs
+      la méthode naïve « comme maintenant », au global et par heure.
+    columns:
+      - name: scope
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [global, heure]
+  - name: mart_special_days_hourly
+    description: >
+      Fête des Lumières et jours fériés, heure par heure : usage Vélo'v et retard TCL comparés
+      au même jour de la semaine et à la même heure sur les jours ordinaires voisins (±4 semaines).
+  - name: mart_air_quality_vs_weather
+    description: Qualité de l'air selon le vent et la pluie, en écart à la moyenne de la même heure de la journée.

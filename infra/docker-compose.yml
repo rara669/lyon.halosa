@@ -16,6 +16,8 @@ x-dagster: &dagster
   env_file: .env
   environment:
     POSTGRES_HOST: postgres
+  volumes:
+    - backups:/backups # dumps pg_dump (rotation 7 j + 4 sem.)
   depends_on:
     postgres:
       condition: service_healthy
@@ -93,5 +95,6 @@ services:
 
 volumes:
   pgdata:
+  backups:
   caddy_data:
   caddy_config:

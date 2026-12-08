@@ -5,7 +5,6 @@ import { Ago } from "@/components/Ago";
 import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { BarChart } from "@/components/charts/BarChart";
 import { LineChart } from "@/components/charts/LineChart";
-import { TclNetworkMap } from "@/components/map/LazyMaps";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import type { SearchParams } from "@/components/RangeFilter";
 import { StatRow, StatTile, StatusDot } from "@/components/StatTile";
@@ -48,8 +47,8 @@ export default function TclPage({ searchParams }: { searchParams: SearchParams }
     <>
       <PageHeader eyebrow="Transports · TCL" title="Le réseau TCL à la loupe">
         <p>
-          Métro, tram, funiculaire et ~800 lignes de bus : la carte complète du réseau, l&apos;état
-          du trafic, l&apos;offre théorique (horaires GTFS) et la ponctualité mesurée en temps réel.
+          Métro, tram, funiculaire et ~800 lignes de bus : l&apos;état du trafic, l&apos;offre
+          théorique (horaires GTFS) et la ponctualité mesurée en temps réel.
         </p>
       </PageHeader>
       <PageBody>
@@ -138,12 +137,11 @@ async function NetworkSection() {
           </StatRow>
         </Card>
       )}
-      <Card
-        title="Carte complète du réseau"
-        subtitle="Toutes les lignes dans leurs couleurs officielles — cherchez une ligne pour l'isoler"
-      >
-        <TclNetworkMap />
-      </Card>
+      <p className={styles.more}>
+        <Link href="/#carte">
+          Voir le réseau en direct sur la carte : rames de métro, trams, bus, arrêts →
+        </Link>
+      </p>
     </>
   );
 }

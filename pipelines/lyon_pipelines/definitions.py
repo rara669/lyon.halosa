@@ -4,23 +4,49 @@ Rythmes de collecte :
   TCL temps réel ......... toutes les 2 min (bus-tracker, + officiel si identifiants)
   Vélo'v ................. toutes les 5 min
   Météo + runs ........... toutes les 15 min
+  Fraîcheur des sources .. toutes les 10 min (asset checks → alertes)
+  Qualité de l'air ....... toutes les heures (à :02)
+  Faits Vélo'v ........... toutes les heures (à :03, partition du jour)
   dbt + catalogue ........ toutes les heures (à :05)
+  Sauvegarde ............. chaque nuit à 3 h 30 (+ test de restauration)
   Référentiels, archives,
-  vie nocturne, purge .... chaque nuit à 4 h
+  vie nocturne, purge,
+  doc dbt ................ chaque nuit à 4 h
 """
+
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 import dagster as dg
 from dagster_dbt import DbtCliResource
 
-from lyon_pipelines.assets import dbt, geo, meteo, nightlife, ops, tcl, tcl_realtime, velov
+from lyon_pipelines import alerts, checks
+from lyon_pipelines.assets import (
+    air,
+    backup,
+    dbt,
+    docs,
+    geo,
+    meteo,
+    nightlife,
+    ops,
+    tcl,
+    tcl_realtime,
+    velov,
+)
 from lyon_pipelines.config import TIMEZONE, grandlyon_auth, openagenda_key
 from lyon_pipelines.resources import HttpClientResource, PostgresResource
 
 RUNNING = dg.DefaultScheduleStatus.RUNNING
 
 all_assets = dg.load_assets_from_modules(
-    [dbt, geo, meteo, nightlife, ops, tcl, tcl_realtime, velov]
+    [air, backup, dbt, docs, geo, meteo, nightlife, ops, tcl, tcl_realtime, velov]
 )
+all_checks = [
+    *checks.freshness_checks,
+    *checks.quality_checks,
+    *dg.load_asset_checks_from_modules([backup]),
+]
 
 # ── Jobs ─────────────────────────────────────────────────────────────────────
 tcl_live_job = dg.define_asset_job(
@@ -36,10 +62,27 @@ tcl_rt_job = dg.define_asset_job(
 weather_job = dg.define_asset_job(
     "weather_live", selection=[meteo.weather_forecast, ops.pipeline_runs]
 )
+air_job = dg.define_asset_job("air_quality", selection=[air.air_quality])
+# Faits Vélo'v partitionnés par jour : un run = une journée (backfill possible).
+velov_facts_job = dg.define_asset_job(
+    "velov_facts",
+    selection=dg.AssetSelection.assets(dbt.lyon_dbt_velov_facts),  # partitions déduites
+)
 marts_job = dg.define_asset_job(
     "marts_hourly",
     selection=dg.AssetSelection.assets(dbt.lyon_dbt_models)
     | dg.AssetSelection.assets(ops.dataset_catalog),
+)
+# Uniquement des checks : évalués même quand une collecte est arrêtée.
+freshness_job = dg.define_asset_job(
+    "freshness_checks",
+    selection=dg.AssetSelection.checks(*checks.freshness_checks),
+    description="Vérifie la fraîcheur de chaque source brute (seuils dbt).",
+)
+backup_job = dg.define_asset_job(
+    "backup",
+    selection=[backup.database_backup],  # + son check restore_test
+    description="pg_dump, rotation, copie hors site et test de restauration.",
 )
 
 daily_selection = [
@@ -52,60 +95,71 @@ daily_selection = [
     nightlife.osm_nightlife,
     ops.purge_raw,
     ops.purge_dagster_runs,
+    docs.dbt_docs,
 ]
 if openagenda_key():
     daily_selection.append(nightlife.events_openagenda)
 daily_job = dg.define_asset_job("daily_refresh", selection=daily_selection)
 
+
 # ── Schedules (actifs dès le déploiement) ────────────────────────────────────
+def _every(job, cron: str) -> dg.ScheduleDefinition:
+    return dg.ScheduleDefinition(
+        job=job, cron_schedule=cron, execution_timezone=TIMEZONE, default_status=RUNNING
+    )
+
+
+@dg.schedule(
+    job=velov_facts_job,
+    cron_schedule="3 * * * *",
+    execution_timezone=TIMEZONE,
+    default_status=RUNNING,
+    description="Recalcule la partition du jour (et celle de la veille juste après minuit).",
+)
+def velov_facts_schedule(context: dg.ScheduleEvaluationContext):
+    now = context.scheduled_execution_time.astimezone(ZoneInfo(TIMEZONE))
+    days = [now.date()]
+    if now.hour == 0:  # la dernière heure d'hier vient de se terminer
+        days.insert(0, now.date() - timedelta(days=1))
+    return [
+        dg.RunRequest(run_key=f"{day}@{now:%Y-%m-%dT%H}", partition_key=day.isoformat())
+        for day in days
+    ]
+
+
 schedules = [
-    dg.ScheduleDefinition(
-        job=tcl_rt_job,
-        cron_schedule="*/2 * * * *",
-        execution_timezone=TIMEZONE,
-        default_status=RUNNING,
-    ),
-    dg.ScheduleDefinition(
-        job=velov_job,
-        cron_schedule="*/5 * * * *",
-        execution_timezone=TIMEZONE,
-        default_status=RUNNING,
-    ),
-    dg.ScheduleDefinition(
-        job=weather_job,
-        cron_schedule="*/15 * * * *",
-        execution_timezone=TIMEZONE,
-        default_status=RUNNING,
-    ),
-    dg.ScheduleDefinition(
-        job=marts_job,
-        cron_schedule="5 * * * *",
-        execution_timezone=TIMEZONE,
-        default_status=RUNNING,
-    ),
-    dg.ScheduleDefinition(
-        job=daily_job,
-        cron_schedule="0 4 * * *",
-        execution_timezone=TIMEZONE,
-        default_status=RUNNING,
-    ),
+    _every(tcl_rt_job, "*/2 * * * *"),
+    _every(velov_job, "*/5 * * * *"),
+    _every(freshness_job, "*/10 * * * *"),
+    _every(weather_job, "*/15 * * * *"),
+    _every(air_job, "2 * * * *"),
+    velov_facts_schedule,
+    _every(marts_job, "5 * * * *"),
+    _every(backup_job, "30 3 * * *"),
+    _every(daily_job, "0 4 * * *"),
 ]
 # Le temps réel TCL n'est planifié que si les identifiants sont configurés
 # (sinon on aurait un run en échec toutes les 2 minutes).
 if grandlyon_auth():
-    schedules.append(
-        dg.ScheduleDefinition(
-            job=tcl_live_job,
-            cron_schedule="*/2 * * * *",
-            execution_timezone=TIMEZONE,
-            default_status=RUNNING,
-        )
-    )
+    schedules.append(_every(tcl_live_job, "*/2 * * * *"))
 
 defs = dg.Definitions(
     assets=all_assets,
-    jobs=[tcl_live_job, tcl_rt_job, velov_job, weather_job, marts_job, daily_job],
+    asset_checks=all_checks,
+    jobs=[
+        tcl_live_job,
+        tcl_rt_job,
+        velov_job,
+        weather_job,
+        air_job,
+        velov_facts_job,
+        marts_job,
+        freshness_job,
+        backup_job,
+        daily_job,
+    ],
     schedules=schedules,
+    sensors=alerts.sensors,
     resources={
         "postgres": PostgresResource(
             host=dg.EnvVar("POSTGRES_HOST"),

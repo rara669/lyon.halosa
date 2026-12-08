@@ -13,6 +13,8 @@ dependencies = [
     # 1.0.0 : compatible protobuf 6 (Dagster/grpcio refusent protobuf 7)
     "gtfs-realtime-bindings==1.0.0",
     "psycopg[binary]>=3.2",
+    # Copie hors site des sauvegardes (tout stockage S3-compatible)
+    "boto3>=1.35",
 ]
 
 [project.optional-dependencies]

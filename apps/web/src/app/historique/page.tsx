@@ -13,6 +13,12 @@ const CATEGORIES = [
     tables: "fct_weather_hourly · mart_weather_daily",
   },
   {
+    href: "/historique/air",
+    title: "Qualité de l'air",
+    text: "Indice européen, particules fines, NO₂ et ozone heure par heure (Copernicus CAMS).",
+    tables: "fct_air_quality_hourly",
+  },
+  {
     href: "/historique/velov",
     title: "Vélo'v",
     text: "Vélos en station heure par heure et stations le plus souvent vides.",

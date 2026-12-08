@@ -11,6 +11,13 @@ models:
     description: Conditions actuelles de chaque snapshot Open-Meteo.
   - name: stg_meteo__forecast_daily
     description: Prévisions quotidiennes de chaque snapshot Open-Meteo.
+  - name: stg_air__hourly
+    description: Qualité de l'air horaire de chaque snapshot Open-Meteo (J-2 → J+2), typée.
+    columns:
+      - name: observed_at
+        data_tests: [not_null]
+  - name: stg_air__current
+    description: Qualité de l'air actuelle de chaque snapshot Open-Meteo.
   - name: stg_velov__station_status
     description: État de chaque station Vélo'v à chaque snapshot (toutes les 5 min).
     columns:
@@ -66,7 +73,17 @@ models:
     description: >
       Départ au terminus de chaque course d'un jour de référence, en heure de service (4 h → 28 h) :
       les courses de 0 h à 4 h du lendemain sont rattachées à la nuit du jour de référence.
-  - name: stg_tcl_rt__trip_updates
+  - name: int_tcl__rail_traces
+    description: Tracés métro / funiculaire fusionnés en un LINESTRING par sens.
+  - name: int_gtfs__rail_trips
+    description: >
+      Courses métro / funiculaire du GTFS projetées sur le tracé de leur ligne :
+      horaire = [[secondes depuis minuit, fraction du tracé, arrêt], …].
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+      - name: schedule
+        data_tests: [not_null]
     description: Mises à jour d'horaires GTFS-RT (bus-tracker) ; is_next_stop = retard courant de la course.
   - name: stg_tcl_rt__vehicles
     description: Positions des véhicules GTFS-RT (bus-tracker).

@@ -41,3 +41,22 @@ def test_filtered_stop_times_keeps_first_stops_and_watched_stops():
     assert "S_CORDELIERS" not in stops
     # pas de doublon (premier arrêt = arrêt suivi)
     assert len(rows) == len({(r[0], r[3]) for r in rows})
+
+
+def test_filtered_stop_times_keeps_full_schedule_of_rail_trips():
+    from lyon_pipelines.gtfs import FULL_ROUTE_TYPES, _filtered_stop_times, trip_ids_for_route_types
+
+    zf = zipfile.ZipFile(io.BytesIO(make_sample_gtfs()))
+    metro_trips = trip_ids_for_route_types(zf, FULL_ROUTE_TYPES)
+    assert metro_trips and all(t.startswith("R_A_") for t in metro_trips)
+
+    columns = GTFS_COLUMNS["stop_times"]
+    rows = list(
+        _filtered_stop_times(_member("stop_times.txt"), columns, {"S_BELLECOUR"}, metro_trips)
+    )
+    metro_rows = [r for r in rows if r[0] in metro_trips]
+    bus_rows = [r for r in rows if r[0] not in metro_trips]
+    # métro : les 4 arrêts de chaque course ; bus : premier arrêt seulement
+    assert len(metro_rows) == 4 * len(metro_trips)
+    assert {r[3] for r in bus_rows} == {"S_BUS1", "S_BUS3"}  # 1er arrêt de chaque sens
+    assert len(rows) == len({(r[0], r[3]) for r in rows})

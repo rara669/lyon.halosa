@@ -43,3 +43,25 @@
 {% macro seconds_to_hhmm(expr) -%}
     lpad((({{ expr }} / 3600) % 24)::text, 2, '0') || ':' || lpad((({{ expr }} % 3600) / 60)::text, 2, '0')
 {%- endmacro %}
+
+{# Indice européen de qualité de l'air (EAQI) → libellé de l'échelle française Atmo #}
+{% macro aqi_label(aqi) -%}
+    case
+        when {{ aqi }} is null then null
+        when {{ aqi }} <= 20 then 'bon'
+        when {{ aqi }} <= 40 then 'moyen'
+        when {{ aqi }} <= 60 then 'dégradé'
+        when {{ aqi }} <= 80 then 'mauvais'
+        when {{ aqi }} <= 100 then 'très mauvais'
+        else 'extrêmement mauvais'
+    end
+{%- endmacro %}
+
+{# Type de jour (heure de Lyon) des modèles de prévision Vélo'v #}
+{% macro day_type(ts) -%}
+    case extract(isodow from ({{ ts }}) at time zone 'Europe/Paris')
+        when 6 then 'samedi'
+        when 7 then 'dimanche'
+        else 'semaine'
+    end
+{%- endmacro %}

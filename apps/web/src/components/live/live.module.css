@@ -163,3 +163,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.air {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+/* ancre /#carte (lien depuis la page TCL) : ne pas coller sous l'en-tête */
+.mapSection {
+  scroll-margin-top: 80px;
+}

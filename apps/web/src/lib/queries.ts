@@ -87,7 +87,10 @@ export type TclNetworkStatus = {
 };
 export type LiveData = {
   weather: { current: WeatherCurrent | null; hours: WeatherHour[]; days: WeatherDay[] };
+  air: AirQuality | null;
   velov: { summary: VelovSummary | null; stations: VelovStation[] };
+  /** Rames métro / funiculaire en circulation, position estimée d'après l'horaire. */
+  railTrains: RailTrain[];
   tcl: {
     configured: boolean;
     refreshedAt: Date | null;
@@ -100,7 +103,7 @@ export type LiveData = {
 
 export async function getLiveData(): Promise<LiveData | null> {
   return db(async (sql) => {
-    const [current, hours, days, summary, stations, tclStatus, alerts, passages] =
+    const [current, hours, days, summary, stations, tclStatus, alerts, passages, air, trains] =
       await Promise.all([
         sql<WeatherCurrent[]>`select * from marts.live_weather_current`,
         sql<WeatherHour[]>`select * from marts.live_weather_hourly order by forecast_at`,
@@ -115,11 +118,18 @@ export async function getLiveData(): Promise<LiveData | null> {
         sql<TclPassage[]>`
           select stop_name, line_code, color_hex, direction, passes_at, wait_label, is_realtime
           from marts.live_tcl_passages order by stop_name, line_code, passes_at`,
+        sql<AirQuality[]>`select * from marts.live_air_quality`,
+        sql<RailTrain[]>`
+          select trip_id, line_code, mode_label, color_hex, headsign, trace_code,
+                 service_day_epoch::float8 as service_day_epoch, schedule
+          from marts.live_tcl_rail_trains`,
       ]);
     const status = tclStatus[0]?.refreshed_at ? tclStatus[0] : null;
     return {
       weather: { current: current[0] ?? null, hours: [...hours], days: [...days] },
+      air: air[0] ?? null,
       velov: { summary: summary[0] ?? null, stations: [...stations] },
+      railTrains: [...trains],
       tcl: {
         configured: status !== null || alerts.length > 0,
         refreshedAt: status?.refreshed_at ?? alerts[0]?.starts_at ?? null,
@@ -141,6 +151,31 @@ export type RailLine = {
 
 export async function getRailLines() {
   return db((sql) => sql<RailLine[]>`select * from marts.map_tcl_rail_lines order by line_code`);
+}
+
+/** Course de métro / funiculaire en circulation (horaire GTFS projeté sur le tracé). */
+export type RailTrain = {
+  trip_id: string;
+  line_code: string;
+  mode_label: string | null;
+  color_hex: string | null;
+  headsign: string | null;
+  trace_code: string;
+  /** Minuit local du jour de service, en secondes Unix. */
+  service_day_epoch: number;
+  /** [secondes depuis minuit du jour de service, fraction du tracé 0→1, arrêt] */
+  schedule: [number, number, string][];
+};
+
+/** Tracé exact d'une ligne dans un sens : le "rail" des rames estimées. */
+export type RailTrace = {
+  trace_code: string;
+  line_code: string;
+  coordinates: [number, number][]; // [lon, lat]
+};
+
+export async function getRailTraces() {
+  return db((sql) => sql<RailTrace[]>`select * from marts.map_tcl_rail_traces`);
 }
 
 // ── Historique ────────────────────────────────────────────────────────────
@@ -435,14 +470,29 @@ export type DbtResult = {
   run_at: Date;
 };
 
+/**
+ * Dernier run dbt COMPLET. Les faits Vélo'v partitionnés ont leur propre petit
+ * run horaire (2 modèles) : le dernier run tout court ne représenterait pas
+ * l'état du projet. On prend le plus récent des runs d'au moins 80 % de la
+ * taille du plus gros run.
+ */
+function lastFullDbtInvocation(sql: Parameters<Parameters<typeof db>[0]>[0]) {
+  return sql`
+    with inv as (
+      select invocation_id, count(*) as n, max(run_at) as run_at
+      from ops.dbt_results group by invocation_id
+    )
+    select invocation_id from inv
+    where n >= 0.8 * (select max(n) from inv)
+    order by run_at desc limit 1`;
+}
+
 export async function getLastDbtRun() {
   return db(
     (sql) => sql<DbtResult[]>`
       select resource_type, name, model_name, status, failures, execution_time_s, message, run_at
       from ops.dbt_results
-      where invocation_id = (
-        select invocation_id from ops.dbt_results order by run_at desc limit 1
-      )
+      where invocation_id = (${lastFullDbtInvocation(sql)})
       order by case when status in ('pass', 'success') then 1 else 0 end,
                resource_type, model_name, name`,
   );
@@ -688,4 +738,194 @@ export async function getTclVehicles() {
       select vehicle_id, line_code, mode_label, color_hex, latitude, longitude, delay_s
       from marts.live_tcl_vehicles`,
   );
+}
+
+// ── Qualité de l'air ──────────────────────────────────────────────────────
+export type AirQuality = {
+  observed_at: Date;
+  european_aqi: number;
+  aqi_label: string;
+  pm10_ugm3: number;
+  pm2_5_ugm3: number;
+  no2_ugm3: number;
+  o3_ugm3: number;
+  refreshed_at: Date;
+};
+
+export async function getAirQualityHourly(days: number) {
+  return db(
+    (sql) => sql<(Omit<AirQuality, "refreshed_at"> & { observed_at: Date })[]>`
+      select observed_at, european_aqi, aqi_label, pm10_ugm3, pm2_5_ugm3, no2_ugm3, o3_ugm3
+      from marts.fct_air_quality_hourly
+      where observed_at >= now() - make_interval(days => ${days})
+      order by observed_at`,
+  );
+}
+
+export type AirWeatherEffect = {
+  factor: "vent" | "pluie";
+  bucket: string;
+  n_hours: number;
+  avg_aqi: number;
+  avg_pm2_5: number;
+  avg_no2: number;
+  aqi_vs_same_hour: number;
+  no2_vs_same_hour: number;
+};
+
+export async function getAirVsWeather() {
+  return db(
+    (sql) => sql<AirWeatherEffect[]>`
+      select * from marts.mart_air_quality_vs_weather order by factor, bucket`,
+  );
+}
+
+// ── Prévision Vélo'v ──────────────────────────────────────────────────────
+export type VelovForecast = {
+  station_number: number;
+  station_name: string;
+  commune: string | null;
+  capacity: number;
+  available_bikes: number;
+  availability_state: string;
+  latitude: number;
+  longitude: number;
+  has_history: boolean;
+  predicted_bikes_1h: number;
+  usual_empty_probability_1h: number | null;
+  history_days: number | null;
+  refreshed_at: Date;
+};
+
+export async function getVelovForecast(stationNumber?: number) {
+  return db(
+    (sql) => sql<VelovForecast[]>`
+      select * from marts.live_velov_forecast
+      ${stationNumber === undefined ? sql`` : sql`where station_number = ${stationNumber}`}
+      order by station_name`,
+  );
+}
+
+/** Stations qui risquent d'être vides dans l'heure (prévision la plus basse). */
+export async function getVelovAtRisk(limit: number) {
+  return db(
+    (sql) => sql<VelovForecast[]>`
+      select * from marts.live_velov_forecast
+      where has_history
+      order by predicted_bikes_1h, usual_empty_probability_1h desc nulls last
+      limit ${limit}`,
+  );
+}
+
+export type ForecastAccuracy = {
+  scope: "global" | "heure";
+  hour_of_day: number | null;
+  n_predictions: number;
+  model_mae: number | null;
+  naive_mae: number | null;
+  improvement: number | null;
+};
+
+export async function getForecastAccuracy() {
+  return db(
+    (sql) => sql<ForecastAccuracy[]>`
+      select * from marts.mart_velov_forecast_accuracy order by scope, hour_of_day`,
+  );
+}
+
+// ── Retards TCL par heure ─────────────────────────────────────────────────
+export type DelayByHour = {
+  day_type: "semaine" | "samedi" | "dimanche";
+  hour_of_day: number;
+  mode_label: string;
+  n_trips: number;
+  avg_delay_s: number;
+  p90_delay_s: number;
+  on_time_share: number;
+};
+
+export async function getDelayByHour() {
+  return db(
+    (sql) => sql<DelayByHour[]>`
+      select * from marts.mart_tcl_delay_by_hour order by day_type, hour_of_day, mode_label`,
+  );
+}
+
+// ── Jours particuliers (Fête des Lumières, fériés) ───────────────────────
+export type SpecialDayHour = {
+  label: string;
+  kind: "evenement" | "ferie";
+  day: Date;
+  hour_of_day: number;
+  velov_docked_share: number | null;
+  velov_baseline_docked_share: number | null;
+  tcl_avg_delay_s: number | null;
+  tcl_baseline_delay_s: number | null;
+  tcl_trips: number | null;
+  baseline_days: number;
+};
+
+export async function getSpecialDays() {
+  return db(
+    (sql) => sql<SpecialDayHour[]>`
+      select * from marts.mart_special_days_hourly order by day desc, hour_of_day`,
+  );
+}
+
+// ── Plateforme (page Architecture) ───────────────────────────────────────
+export type PlatformStats = {
+  raw_rows: number;
+  raw_bytes: number;
+  n_datasets: number;
+  n_sources: number;
+  first_ingested_at: Date | null;
+  runs_7d: number;
+  runs_success_7d: number;
+  tests_total: number;
+  tests_passed: number;
+  last_dbt_run: Date | null;
+};
+
+export async function getPlatformStats() {
+  return db(async (sql) => {
+    const [row] = await sql<PlatformStats[]>`
+      select
+        (select coalesce(sum(row_count), 0) from ops.dataset_catalog where layer = 'bronze') as raw_rows,
+        (select coalesce(sum(size_bytes), 0) from ops.dataset_catalog) as raw_bytes,
+        (select count(*) from ops.dataset_catalog) as n_datasets,
+        (select count(*) from ops.dataset_catalog where layer = 'bronze') as n_sources,
+        (select min(hour) from marts.fct_velov_network_hourly) as first_ingested_at,
+        (select count(*) from ops.pipeline_runs where started_at >= now() - interval '7 days') as runs_7d,
+        (select count(*) from ops.pipeline_runs
+          where started_at >= now() - interval '7 days' and status = 'SUCCESS') as runs_success_7d,
+        (select count(*) from ops.dbt_results r
+          where r.resource_type = 'test'
+            and r.invocation_id = (${lastFullDbtInvocation(sql)})) as tests_total,
+        (select count(*) from ops.dbt_results r
+          where r.resource_type = 'test' and r.status = 'pass'
+            and r.invocation_id = (${lastFullDbtInvocation(sql)})) as tests_passed,
+        (select max(run_at) from ops.dbt_results r
+          where r.invocation_id = (${lastFullDbtInvocation(sql)})) as last_dbt_run`;
+    return row;
+  });
+}
+
+/** Documentation dbt statique (générée chaque nuit par l'asset ops/dbt_docs). */
+export async function getDbtDocs() {
+  return db(async (sql) => {
+    const [row] = await sql<{ html: string; generated_at: Date }[]>`
+      select html, generated_at from ops.dbt_docs where id = 1`;
+    return row ?? null;
+  });
+}
+
+/** Santé minimale pour les sondes (déploiement, uptime) : base joignable + données fraîches. */
+export async function getHealth() {
+  return db(async (sql) => {
+    const [row] = await sql<{ velov_age_s: number | null; weather_age_s: number | null }[]>`
+      select
+        extract(epoch from now() - (select refreshed_at from marts.live_velov_summary))::int as velov_age_s,
+        extract(epoch from now() - (select refreshed_at from marts.live_weather_current))::int as weather_age_s`;
+    return row;
+  });
 }

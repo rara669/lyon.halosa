@@ -4,3 +4,7 @@ npm-debug.log*
 .env*
 Dockerfile
 .dockerignore
+e2e
+playwright.config.ts
+test-results
+playwright-report

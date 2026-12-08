@@ -8,3 +8,20 @@ seeds:
     columns:
       - name: weather_code
         data_tests: [unique, not_null]
+  - name: special_days
+    description: >
+      Jours particuliers (Fête des Lumières, jours fériés) — à compléter chaque année.
+      Sert à mesurer leur effet sur Vélo'v et les TCL (mart_special_days_hourly) et à
+      les exclure des journées de référence.
+    config:
+      column_types:
+        day: date
+      meta: { category: referentiels }
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+      - name: kind
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [evenement, ferie]

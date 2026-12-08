@@ -1,6 +1,7 @@
 {#
   Réseau Vélo'v agrégé par heure. "Taux de vélos en station" = vélos garés /
   places totales : plus il est haut, moins les vélos circulent.
+  Partitionné par jour dans Dagster (voir macros/time_window.sql).
 #}
 {{ config(
     materialized='incremental',
@@ -18,9 +19,7 @@ with per_snapshot as (
         count(*) filter (where available_bikes = 0) as empty_stations
     from {{ ref('stg_velov__station_status') }}
     where status = 'OPEN'
-    {% if is_incremental() %}
-      and snapshot_at >= (select coalesce(max(hour), '-infinity') from {{ this }})
-    {% endif %}
+    {{ time_window_filter('snapshot_at') }}
     group by 1, 2
 )
 

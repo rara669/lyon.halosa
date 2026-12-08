@@ -4,45 +4,77 @@ sources:
     description: >
       Couche bronze : une ligne par réponse d'API (snapshot), payload JSON brut.
       Alimentée par les assets Python Dagster (lyon_pipelines/assets).
+    # Fraîcheur attendue de chaque table (warn / error) : lue par `dbt source freshness`
+    # ET par les asset checks Dagster (lyon_pipelines/checks.py), qui l'évaluent
+    # toutes les 10 min et déclenchent une alerte en cas de retard.
     config:
       loaded_at_field: ingested_at
     tables:
       - name: weather_forecast
         description: Réponses Open-Meteo Forecast (actuel + horaire J-2…J+7 + quotidien), toutes les 15 min.
-        config: { meta: { category: meteo } }
+        config:
+          meta: { category: meteo }
+          freshness: { warn_after: { count: 35, period: minute }, error_after: { count: 2, period: hour } }
       - name: weather_archive
         description: Réponses Open-Meteo Archive (réanalyse ERA5), par tranches de 3 mois.
-        config: { meta: { category: meteo } }
+        config:
+          meta: { category: meteo }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
+      - name: air_quality
+        description: Réponses Open-Meteo Air Quality (modèle CAMS) — indice européen, PM, NO₂, O₃, toutes les heures.
+        config:
+          meta: { category: air }
+          freshness: { warn_after: { count: 2, period: hour }, error_after: { count: 6, period: hour } }
       - name: velov_stations
         description: Snapshots WFS des stations Vélo'v (data.grandlyon.com), toutes les 5 min.
-        config: { meta: { category: velov } }
+        config:
+          meta: { category: velov }
+          freshness: { warn_after: { count: 15, period: minute }, error_after: { count: 1, period: hour } }
       - name: tcl_stops
         description: Référentiel WFS des arrêts TCL (quotidien).
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
       - name: tcl_lines
         description: Tracés WFS de toutes les lignes TCL (métro, funiculaire, tram, bus).
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
       - name: tcl_alerts
         description: Alertes trafic TCL en cours (API rdata authentifiée), toutes les 2 min.
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: tcl_passages
         description: Prochains passages aux arrêts suivis (API rdata authentifiée), toutes les 2 min.
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: tcl_park_rides
         description: Référentiel WFS des parcs relais TCL (capacité, horaires).
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
       - name: tcl_park_rides_live
         description: Occupation temps réel des parcs relais (API rdata authentifiée).
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: tcl_rt_trip_updates
         description: Retard courant de chaque course en circulation (GTFS-RT bus-tracker.fr), toutes les 2 min.
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: tcl_rt_vehicles
         description: Positions des véhicules TCL (GTFS-RT bus-tracker.fr), toutes les 2 min.
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: tcl_rt_alerts
         description: Alertes trafic TCL (GTFS-RT bus-tracker.fr), secours de la source officielle.
-        config: { meta: { category: tcl } }
+        config:
+          meta: { category: tcl }
+          freshness: { warn_after: { count: 10, period: minute }, error_after: { count: 30, period: minute } }
       - name: gtfs_routes
         description: GTFS TCL — lignes (routes.txt).
         config: { meta: { category: tcl } }
@@ -51,6 +83,9 @@ sources:
         config: { meta: { category: tcl } }
       - name: gtfs_stop_times
         description: GTFS TCL — horaires de passage par arrêt (stop_times.txt).
+        config: { meta: { category: tcl } }
+      - name: gtfs_stops
+        description: GTFS TCL — arrêts et leurs coordonnées (stops.txt).
         config: { meta: { category: tcl } }
       - name: gtfs_calendar
         description: GTFS TCL — jours de circulation (calendar.txt).
@@ -63,10 +98,16 @@ sources:
         config: { meta: { category: tcl } }
       - name: geo_zones
         description: Polygones des arrondissements de Lyon et communes de la Métropole (WFS).
-        config: { meta: { category: geo } }
+        config:
+          meta: { category: geo }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
       - name: osm_nightlife
         description: Boîtes de nuit, bars et pubs OpenStreetMap (API Overpass, ODbL).
-        config: { meta: { category: vie_nocturne } }
+        config:
+          meta: { category: vie_nocturne }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
       - name: events_openagenda
         description: Pages de l'API OpenAgenda (événements à venir des agendas suivis).
-        config: { meta: { category: vie_nocturne } }
+        config:
+          meta: { category: vie_nocturne }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }

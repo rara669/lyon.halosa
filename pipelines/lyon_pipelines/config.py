@@ -39,6 +39,38 @@ def openagenda_agenda_uids() -> list[str]:
     return [uid.strip() for uid in env("OPENAGENDA_AGENDA_UIDS").split(",") if uid.strip()]
 
 
+def alert_targets() -> dict[str, str]:
+    """Canaux d'alerte configurés : {"ntfy": url, "discord": url} (vide = logs seulement)."""
+    targets = {"ntfy": env("ALERT_NTFY_URL"), "discord": env("ALERT_DISCORD_WEBHOOK_URL")}
+    return {name: url for name, url in targets.items() if url}
+
+
+def dagster_public_url() -> str:
+    """URL de l'UI Dagster, pour mettre un lien cliquable dans les alertes."""
+    domain = env("DOMAIN")
+    return env("DAGSTER_PUBLIC_URL", f"https://dagster.{domain}" if domain else "")
+
+
+BACKUP_DIR = Path(env("BACKUP_DIR", "/backups"))
+# Rotation : 7 sauvegardes quotidiennes + 4 hebdomadaires (celles du dimanche).
+BACKUP_KEEP_DAILY = int(env("BACKUP_KEEP_DAILY", "7"))
+BACKUP_KEEP_WEEKLY = int(env("BACKUP_KEEP_WEEKLY", "4"))
+
+
+def backup_s3() -> dict[str, str] | None:
+    """Stockage objet S3-compatible (Backblaze B2, Scaleway, R2…) pour la copie hors site."""
+    conf = {
+        "endpoint_url": env("BACKUP_S3_ENDPOINT"),
+        "bucket": env("BACKUP_S3_BUCKET"),
+        "access_key": env("BACKUP_S3_ACCESS_KEY"),
+        "secret_key": env("BACKUP_S3_SECRET_KEY"),
+        "region": env("BACKUP_S3_REGION", "auto"),
+        "prefix": env("BACKUP_S3_PREFIX", "lyon/"),
+    }
+    required = ("endpoint_url", "bucket", "access_key", "secret_key")
+    return conf if all(conf[k] for k in required) else None
+
+
 def tcl_watched_stop_names() -> list[str]:
     """Arrêts dont on historise les prochains passages (le réseau entier serait trop lourd)."""
     raw = env(

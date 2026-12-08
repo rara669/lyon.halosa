@@ -20,7 +20,132 @@
 }
 
 .tall {
-  height: 600px;
+  height: 560px;
+}
+
+/* ── Carte unique (page Live) ─────────────────────────────────────────── */
+.mapShell {
+  display: grid;
+  gap: 10px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.chip:hover {
+  border-color: var(--ink-muted);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--page);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
+.chipCount {
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.searchWrap {
+  width: 190px;
+}
+
+.keyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.keyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keyCount {
+  color: var(--ink-muted);
+}
+
+.keyMatch {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.keyVehicle {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+/* Rame de métro : badge rond, lettre de la ligne, liseré blanc + ombre */
+.trainIcon {
+  background: none;
+  border: none;
+}
+
+.trainIcon span,
+.keyTrain {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font: 700 11px/1 var(--font-sans);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+
+.keyTrain {
+  width: 18px;
+  height: 18px;
+  font-size: 9.5px;
+  background: var(--ink-2);
+}
+
+/* Vélo'v estompés quand une ligne est isolée */
+.faded {
+  opacity: 0.25;
 }
 
 .search {
@@ -37,14 +162,6 @@
 .hint {
   font-size: 0.78rem;
   color: var(--ink-muted);
-}
-
-.lineKey {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  flex-shrink: 0;
-  background: var(--ink-2);
 }
 
 .prIcon {
@@ -158,18 +275,16 @@
   .placeholder {
     height: 340px;
   }
-}
 
-/* Fond de carte atténué : les données passent devant le décor. */
-.tiles {
-  filter: grayscale(0.85) contrast(0.9) brightness(1.05);
-}
+  .tall {
+    height: 460px;
+  }
 
-@media (prefers-color-scheme: dark) {
-  .tiles {
-    filter: grayscale(1) invert(1) brightness(0.85) contrast(0.85);
+  .searchWrap {
+    width: 100%;
   }
 }
+
 
 /* Leaflet : popups et contrôles aux couleurs du site */
 .frame :global(.leaflet-popup-content-wrapper),
@@ -180,4 +295,22 @@
 
 .frame :global(.leaflet-container) {
   font-family: var(--font-sans);
+}
+
+/* Fond de carte très atténué : gris clair, peu contrasté, les données devant. */
+.tiles {
+  filter: grayscale(1) contrast(0.75) brightness(1.12);
+  opacity: 0.85;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tiles {
+    filter: grayscale(1) invert(1) brightness(0.75) contrast(0.8);
+    opacity: 1;
+  }
+}
+
+/* Vélo'v disponibles : simple texture discrète ; vides et pleines ressortent */
+.quiet {
+  opacity: 0.45;
 }

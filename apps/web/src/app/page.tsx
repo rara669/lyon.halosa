@@ -4,7 +4,7 @@ import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { LiveDashboard } from "@/components/live/LiveDashboard";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import { fmtDateTime } from "@/lib/format";
-import { getLiveData, getNightlifeByZone, getRailLines, getUpcomingNightlifeEvents } from "@/lib/queries";
+import { getLiveData, getNightlifeByZone, getRailLines, getRailTraces, getUpcomingNightlifeEvents } from "@/lib/queries";
 import styles from "./home.module.css";
 
 export default function Home() {
@@ -50,9 +50,15 @@ export default function Home() {
 }
 
 async function LiveSection() {
-  const [live, railLines] = await Promise.all([getLiveData(), getRailLines()]);
+  const [live, railLines, railTraces] = await Promise.all([
+    getLiveData(),
+    getRailLines(),
+    getRailTraces(),
+  ]);
   if (!live) return <Unavailable />;
-  return <LiveDashboard initial={live} railLines={railLines ?? []} />;
+  return (
+    <LiveDashboard initial={live} railLines={railLines ?? []} railTraces={railTraces ?? []} />
+  );
 }
 
 async function TonightSection() {

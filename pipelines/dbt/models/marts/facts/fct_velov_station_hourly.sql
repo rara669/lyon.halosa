@@ -1,5 +1,6 @@
 {#
-  Disponibilité moyenne par station et par heure. On retraite toujours la
+  Disponibilité moyenne par station et par heure. Partitionné par jour dans
+  Dagster (voir macros/time_window.sql) ; hors Dagster, on retraite la
   dernière heure déjà chargée (elle était peut-être incomplète).
 #}
 {{ config(
@@ -21,7 +22,5 @@ select
     count(*) as n_snapshots
 from {{ ref('stg_velov__station_status') }}
 where status = 'OPEN'
-{% if is_incremental() %}
-  and snapshot_at >= (select coalesce(max(hour), '-infinity') from {{ this }})
-{% endif %}
+{{ time_window_filter('snapshot_at') }}
 group by 1, 2

@@ -11,6 +11,7 @@ const NAV = [
   { href: "/analyses", label: "Analyses" },
   { href: "/catalogue", label: "Catalogue" },
   { href: "/sante", label: "Santé" },
+  { href: "/architecture", label: "Architecture" },
 ];
 
 export function SiteHeader() {

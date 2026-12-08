@@ -8,7 +8,8 @@ import styles from "./map.module.css";
 
 export const LYON_CENTER: [number, number] = [45.758, 4.842];
 
-/** Fond OpenStreetMap ; en thème sombre, un filtre CSS l'assombrit (voir map.module.css). */
+/** Fond OpenStreetMap atténué par un filtre CSS (neutre en clair, inversé en
+ *  sombre : voir .tiles dans map.module.css) pour que les données passent devant. */
 export function BaseMap({
   children,
   zoom = 13,

@@ -7,10 +7,20 @@ import { LineChart } from "@/components/charts/LineChart";
 import { LiveMap } from "@/components/map/LazyMaps";
 import { StatRow, StatTile, StatusDot } from "@/components/StatTile";
 import { fmtDay, fmtNumber, fmtPercent, fmtTime } from "@/lib/format";
-import type { LiveData, RailLine, TclAlert, TclPassage } from "@/lib/queries";
+import type { LiveData, RailLine, RailTrace, TclAlert, TclPassage } from "@/lib/queries";
 import styles from "./live.module.css";
 
 const REFRESH_MS = 60_000;
+
+// Échelle Atmo → ton de la pastille (couleur + libellé, jamais la couleur seule)
+const AQI_TONE: Record<string, "good" | "warning" | "serious" | "critical"> = {
+  bon: "good",
+  moyen: "good",
+  dégradé: "warning",
+  mauvais: "serious",
+  "très mauvais": "critical",
+  "extrêmement mauvais": "critical",
+};
 
 /** Récupère /api/live toutes les 60 s (en pause quand l'onglet est caché). */
 function useLiveData(initial: LiveData) {
@@ -49,12 +59,14 @@ function useLiveData(initial: LiveData) {
 export function LiveDashboard({
   initial,
   railLines,
+  railTraces,
 }: {
   initial: LiveData;
   railLines: RailLine[];
+  railTraces: RailTrace[];
 }) {
   const { data, stale } = useLiveData(initial);
-  const { weather, velov, tcl } = data;
+  const { weather, air, velov, tcl } = data;
   const w = weather.current;
   const v = velov.summary;
   const shortTerm = tcl.alerts.filter((a) => a.is_short_term);
@@ -84,6 +96,17 @@ export function LiveDashboard({
             </div>
           ) : (
             <EmptyState>En attente du premier relevé météo.</EmptyState>
+          )}
+          {air && (
+            <p className={styles.air}>
+              <StatusDot tone={AQI_TONE[air.aqi_label] ?? "neutral"}>
+                Air {air.aqi_label}
+              </StatusDot>{" "}
+              <span className="tabular">
+                indice {fmtNumber(air.european_aqi)} · PM2.5 {fmtNumber(air.pm2_5_ugm3)} µg/m³ · NO₂{" "}
+                {fmtNumber(air.no2_ugm3)} µg/m³
+              </span>
+            </p>
           )}
         </Card>
 
@@ -137,12 +160,16 @@ export function LiveDashboard({
         </Card>
       </div>
 
-      <Card
-        title="Le réseau en ce moment"
-        subtitle="Lignes de métro, funiculaire et tram · stations Vélo'v colorées selon leur disponibilité"
-      >
-        <LiveMap stations={velov.stations} railLines={railLines} />
-      </Card>
+      <section id="carte" className={styles.mapSection} aria-label="Carte en direct">
+        <Card title="La carte en direct">
+          <LiveMap
+            stations={velov.stations}
+            railLines={railLines}
+            railTraces={railTraces}
+            railTrains={data.railTrains}
+          />
+        </Card>
+      </section>
 
       <div className={styles.twoCols}>
         <Card title="Température, prochaines 24 h">
