@@ -21,7 +21,10 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npx tsc --noEmit
+      # LayoutProps / PageProps sont générés par `next typegen` : sans lui,
+      # tsc échoue sur un checkout propre (pas encore de dossier .next).
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
   pipelines:
@@ -147,6 +150,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: cp infra/.env.example infra/.env
       - run: docker compose -f infra/docker-compose.yml --profile prod config --quiet
+      - name: Caddyfile valide
+        run: |
+          docker run --rm -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e DOMAIN=example.com -e DAGSTER_AUTH_USER=ci -e DAGSTER_AUTH_HASH=ci \
+            caddy:2-alpine caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
 
   # Déploiement continu : seulement sur master, seulement si tout est vert,
   # seulement si activé (variable de dépôt DEPLOY_ENABLED=true + secrets VPS_*).
@@ -160,7 +168,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false # ne jamais interrompre un déploiement en cours
     env:
-      SITE_URL: ${{ vars.SITE_URL || 'https://lyon-halosta.fr' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://lyon-dashboard.halosta.fr' }}
     steps:
       - name: Clé SSH
         env:

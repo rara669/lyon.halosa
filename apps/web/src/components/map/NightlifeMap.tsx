@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CircleMarker, Popup } from "react-leaflet";
 import type { NightlifeVenue } from "@/lib/queries";
 import { BaseMap } from "./BaseMap";
@@ -19,6 +19,7 @@ export default function NightlifeMap({ venues }: { venues: NightlifeVenue[] }) {
     bar: true,
     pub: true,
   });
+  const idPrefix = useId();
 
   // Les boîtes de nuit (rares) sont dessinées en dernier pour rester visibles.
   const ordered = [...venues].sort(
@@ -49,25 +50,36 @@ export default function NightlifeMap({ venues }: { venues: NightlifeVenue[] }) {
           })}
       </BaseMap>
       <div className={styles.legend}>
-        <ul>
-          {TYPES.map((t) => (
-            <li key={t.key}>
-              <label className={styles.toggle}>
-                <input
-                  type="checkbox"
-                  checked={visible[t.key]}
-                  onChange={(e) => setVisible((v) => ({ ...v, [t.key]: e.target.checked }))}
-                />
-                <span className={`${styles.legendDot} ${t.className}`} aria-hidden="true" />
-                {t.label}{" "}
-                <span className="tabular">
-                  {venues.filter((v) => v.venue_type === t.key).length}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p className={styles.popupMuted}>Source : OpenStreetMap (ODbL)</p>
+        {/* Groupe nommé + libellé explicite (for/id) pour chaque case à cocher */}
+        <fieldset className={styles.layerSet}>
+          <legend className="visually-hidden">Types de lieux affichés sur la carte</legend>
+          <ul>
+            {TYPES.map((t) => {
+              const id = `${idPrefix}-${t.key}`;
+              const n = venues.filter((v) => v.venue_type === t.key).length;
+              return (
+                <li key={t.key}>
+                  <input
+                    id={id}
+                    type="checkbox"
+                    className={styles.toggleInput}
+                    checked={visible[t.key]}
+                    onChange={(e) => setVisible((v) => ({ ...v, [t.key]: e.target.checked }))}
+                  />
+                  <label htmlFor={id} className={styles.toggle}>
+                    <span className={`${styles.legendDot} ${t.className}`} aria-hidden="true" />
+                    {t.label}
+                    <span className="visually-hidden"> ({n} lieux)</span>
+                    <span className="tabular" aria-hidden="true">
+                      {n}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </fieldset>
+        <p className={styles.popupMuted}>Source&nbsp;: OpenStreetMap (ODbL)</p>
       </div>
     </div>
   );

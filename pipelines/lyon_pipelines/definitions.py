@@ -5,7 +5,10 @@ Rythmes de collecte :
   Vélo'v ................. toutes les 5 min
   Météo + runs ........... toutes les 15 min
   Fraîcheur des sources .. toutes les 10 min (asset checks → alertes)
+  Mix électrique RTE ..... toutes les 15 min (à :07, :22, :37, :52)
+  Carburants Lyon ........ toutes les 30 min (à :11 et :41)
   Qualité de l'air ....... toutes les heures (à :02)
+  Brent + taux BCE ....... chaque jour à 17 h (après le fixing BCE de 16 h)
   Faits Vélo'v ........... toutes les heures (à :03, partition du jour)
   dbt + catalogue ........ toutes les heures (à :05)
   Sauvegarde ............. chaque nuit à 3 h 30 (+ test de restauration)
@@ -26,6 +29,7 @@ from lyon_pipelines.assets import (
     backup,
     dbt,
     docs,
+    energy,
     geo,
     meteo,
     nightlife,
@@ -40,7 +44,7 @@ from lyon_pipelines.resources import HttpClientResource, PostgresResource
 RUNNING = dg.DefaultScheduleStatus.RUNNING
 
 all_assets = dg.load_assets_from_modules(
-    [air, backup, dbt, docs, geo, meteo, nightlife, ops, tcl, tcl_realtime, velov]
+    [air, backup, dbt, docs, energy, geo, meteo, nightlife, ops, tcl, tcl_realtime, velov]
 )
 all_checks = [
     *checks.freshness_checks,
@@ -63,6 +67,21 @@ weather_job = dg.define_asset_job(
     "weather_live", selection=[meteo.weather_forecast, ops.pipeline_runs]
 )
 air_job = dg.define_asset_job("air_quality", selection=[air.air_quality])
+# Énergie à Lyon : mix électrique RTE (régional + national pour le CO2), carburants,
+# et les séries de marché quotidiennes (Brent, EUR/USD).
+power_mix_job = dg.define_asset_job(
+    "power_mix_live",
+    selection=[energy.eco2mix_regional, energy.eco2mix_national],
+    tags={"category": "energie"},
+)
+fuel_prices_job = dg.define_asset_job(
+    "fuel_prices_live", selection=[energy.fuel_prices_lyon], tags={"category": "energie"}
+)
+energy_markets_job = dg.define_asset_job(
+    "energy_markets_daily",
+    selection=[energy.brent_prices, energy.ecb_fx_rates],
+    tags={"category": "energie"},
+)
 # Faits Vélo'v partitionnés par jour : un run = une journée (backfill possible).
 velov_facts_job = dg.define_asset_job(
     "velov_facts",
@@ -133,6 +152,10 @@ schedules = [
     _every(freshness_job, "*/10 * * * *"),
     _every(weather_job, "*/15 * * * *"),
     _every(air_job, "2 * * * *"),
+    # décalés des autres collectes (au plus 2 runs simultanés sur le VPS)
+    _every(power_mix_job, "7,22,37,52 * * * *"),
+    _every(fuel_prices_job, "11,41 * * * *"),
+    _every(energy_markets_job, "0 17 * * *"),
     velov_facts_schedule,
     _every(marts_job, "5 * * * *"),
     _every(backup_job, "30 3 * * *"),
@@ -152,6 +175,9 @@ defs = dg.Definitions(
         velov_job,
         weather_job,
         air_job,
+        power_mix_job,
+        fuel_prices_job,
+        energy_markets_job,
         velov_facts_job,
         marts_job,
         freshness_job,

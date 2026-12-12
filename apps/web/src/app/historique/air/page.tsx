@@ -5,6 +5,8 @@ import { LineChart } from "@/components/charts/LineChart";
 import { Grid, PageBody, PageHeader } from "@/components/PageHeader";
 import { RangeFilter, readDays, type SearchParams } from "@/components/RangeFilter";
 import { Board } from "@/components/board/Board";
+import { AirTowerPanel } from "@/components/air/AirTower";
+import { dailyAirColours } from "@/lib/airBands";
 import { fmtDateTime, fmtNumber, fmtPercent } from "@/lib/format";
 import { getAirQualityHourly } from "@/lib/queries";
 
@@ -54,9 +56,19 @@ async function AirHistory({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
+  const airDays = dailyAirColours(rows);
+
   return (
     <>
       {filter}
+      {airDays.length > 0 && (
+        <Card
+          title="La tour de l'air"
+          subtitle="Clin d'œil à la tour Oxygène de la Part-Dieu : chaque jour, le sommet prend la couleur de la qualité de l'air. Rejouez la période jour par jour."
+        >
+          <AirTowerPanel days={airDays} />
+        </Card>
+      )}
       <Grid min={420}>
         <Card title="Indice européen de qualité de l'air" subtitle="Plus il est haut, plus l'air est pollué">
           <LineChart

@@ -39,3 +39,6 @@ logs/
 # ── Tests de bout en bout (Playwright) ──────────────
 apps/web/test-results/
 apps/web/playwright-report/
+
+# Claude Code local worktrees and settings
+.claude/

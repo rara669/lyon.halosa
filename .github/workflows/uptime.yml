@@ -1,0 +1,48 @@
+name: Uptime
+
+# Sonde externe : la page d'accueil et /api/health doivent répondre. Un run en
+# échec déclenche l'e-mail de GitHub au propriétaire du dépôt (notifications
+# Actions). Activée par la variable de dépôt UPTIME_ENABLED=true.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Production joignable
+    if: vars.UPTIME_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://lyon-dashboard.halosta.fr' }}
+    steps:
+      - name: Page d'accueil et /api/health
+        run: |
+          # 5 essais espacés de 30 s : un redémarrage (déploiement) ne doit pas alerter.
+          probe() {
+            local url="$1" attempt
+            for attempt in 1 2 3 4 5; do
+              if curl -fsS --max-time 20 -o /dev/null -w "$url → %{http_code} en %{time_total}s\n" "$url"; then
+                return 0
+              fi
+              echo "::warning::$url : essai $attempt en échec"
+              if [ "$attempt" -lt 5 ]; then sleep 30; fi
+            done
+            return 1
+          }
+          status=0
+          probe "$SITE_URL/" || status=1
+          # 503 = base injoignable ou données live de plus de 30 min : alerte aussi.
+          probe "$SITE_URL/api/health" || status=1
+          if [ "$status" -ne 0 ]; then
+            echo "::error::$SITE_URL ne répond pas sainement."
+            curl -sS --max-time 20 "$SITE_URL/api/health" || true
+          fi
+          exit "$status"

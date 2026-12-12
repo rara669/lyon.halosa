@@ -41,12 +41,36 @@ export function spreadIndices(n: number, maxLabels: number): number[] {
   return Array.from({ length: maxLabels }, (_, i) => Math.round(i * step));
 }
 
+/**
+ * Valeur de graphique → nombre : dates (objet ou ISO) en millisecondes,
+ * chaînes numériques en nombre, le reste en null. Le test numérique passe
+ * avant Date.parse, qui lit "12" comme… le 1er décembre 2001.
+ */
 export const toNumber = (v: unknown): number | null => {
   if (v == null) return null;
   if (v instanceof Date) return v.getTime();
   if (typeof v === "string") {
+    if (v.trim() === "") return null;
+    const n = Number(v);
+    if (Number.isFinite(n)) return n;
     const t = Date.parse(v);
-    return Number.isNaN(t) ? Number(v) : t;
+    return Number.isNaN(t) ? null : t;
   }
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 };
+
+/**
+ * Nombre d'abscisses traçables : x lisible et au moins une série renseignée.
+ * En dessous de 2, une courbe n'est qu'un axe vide avec une graduation.
+ */
+export function countPlotted(data: Record<string, unknown>[], x: string, keys: string[]): number {
+  return data.filter((d) => toNumber(d[x]) !== null && keys.some((k) => toNumber(d[k]) !== null))
+    .length;
+}
+
+/** « 2,9 » → « +2,9 », « -8,9 » → « −8,9 » (un format déjà signé est laissé tel quel). */
+export function signedLabel(value: number, text: string): string {
+  if (/^[+−±]/.test(text)) return text;
+  if (text.startsWith("-")) return `−${text.slice(1)}`;
+  return value > 0 ? `+${text}` : text;
+}

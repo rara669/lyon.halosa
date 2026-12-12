@@ -1,7 +1,11 @@
 from datetime import date
 
 from lyon_pipelines.assets.meteo import ARCHIVE_CHUNK_DAYS, ARCHIVE_LAG_DAYS, _archive_ranges
-from lyon_pipelines.assets.nightlife import overpass_query
+from lyon_pipelines.assets.nightlife import (
+    OVERPASS_CLIENT_TIMEOUT_S,
+    OVERPASS_SERVER_TIMEOUT_S,
+    overpass_query,
+)
 from lyon_pipelines.config import wfs_params
 from lyon_pipelines.resources.http import build_url
 
@@ -35,6 +39,12 @@ def test_overpass_query_targets_nightlife_amenities():
     query = overpass_query()
     assert "nightclub|bar|pub" in query
     assert query.startswith("[out:json]")
+
+
+def test_overpass_client_outlasts_server_timeout():
+    # sinon le client abandonne une requête qu'Overpass est encore en droit de servir
+    assert f"[timeout:{OVERPASS_SERVER_TIMEOUT_S}]" in overpass_query()
+    assert OVERPASS_CLIENT_TIMEOUT_S > OVERPASS_SERVER_TIMEOUT_S
 
 
 def test_empty_env_var_falls_back_to_default(monkeypatch):

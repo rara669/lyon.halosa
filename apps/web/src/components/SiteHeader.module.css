@@ -5,6 +5,7 @@
   background: var(--board);
   color: var(--board-ink);
   border-bottom: 1px solid var(--board-rule);
+  --focus-ring: var(--lumignon);
 }
 
 .inner {
@@ -143,7 +144,14 @@
   border-radius: var(--radius-sm);
 }
 
-@media (max-width: 860px) {
+/* sous ~1080px, les neuf rubriques ne tiennent plus sur la ligne de la marque */
+@media (max-width: 1080px) {
+  /* deux lignes de navigation : collée en haut, elle mangerait un quart de
+     l'écran d'un téléphone ; elle reste en tête de page */
+  .header {
+    position: static;
+  }
+
   .inner {
     grid-template-columns: 1fr auto;
     grid-template-areas:

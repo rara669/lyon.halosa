@@ -307,7 +307,7 @@ States are short French words in condensed capitals, three tones:
 Pick the word that names the fact; add a new word rather than reusing a tone without one.
 
 ### Navigation and clock
-- **Header:** sticky, Lumières night, 60px, 1px row rule underneath, above the map layers.
+- **Header:** sticky, Lumières night, 60px, 1px row rule underneath, above the map layers. Below 940px the navigation wraps onto a second line and the header scrolls away with the page instead of covering a quarter of a phone screen.
 - **Links:** Barlow 500 0.95rem in dim lavender; hover goes white with a 3px row-rule underline; the current page is amber with a 3px amber underline. Focus is a 2px amber outline inset.
 - **Brand:** "LYON DATA" in Condensed 700 capitals beside a 30px flap-indigo tile holding the lumignon: an amber flame standing in a white glass drawn as a 1.5px outline.
 - **Station clock:** Lyon time, Condensed 700, hours and minutes amber at 1.75rem, seconds dim at 0.95rem; it ticks every second and the colon blinks on a 2s step. Nothing renders before mount (`--:--`).

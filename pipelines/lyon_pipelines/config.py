@@ -51,6 +51,47 @@ def dagster_public_url() -> str:
     return env("DAGSTER_PUBLIC_URL", f"https://dagster.{domain}" if domain else "")
 
 
+# ── Énergie à Lyon ───────────────────────────────────────────────────────────
+# RTE éCO2mix temps réel (régional + national), diffusé par l'ODRÉ (licence Etalab).
+ODRE_DATASETS_API = "https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets"
+ECO2MIX_REGIONAL_DATASET = "eco2mix-regional-tr"
+ECO2MIX_NATIONAL_DATASET = "eco2mix-national-tr"
+# Prix des carburants, flux instantané officiel (data.economie.gouv.fr, licence Etalab).
+FUEL_PRICES_API = (
+    "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/"
+    "prix-des-carburants-en-france-flux-instantane-v2"
+)
+# Brent daté (série EIA republiée par la Fed de Saint-Louis), CSV public sans clé.
+FRED_GRAPH_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
+FRED_BRENT_SERIES = "DCOILBRENTEU"
+# BCE, taux de référence quotidien (USD pour 1 EUR), API SDMX du Data Portal.
+ECB_DATA_API = "https://data-api.ecb.europa.eu/service/data"
+ECB_FX_SERIES = "EXR/D.USD.EUR.SP00.A"
+
+# Codes postaux de la Métropole de Lyon retenus pour les stations-service : Lyon
+# (69001–69009) et les communes de la Métropole dont le code postal ne déborde pas
+# (ou presque) sur des communes hors Métropole. Un code postal n'est pas une limite
+# administrative : 69250, 69270, 69290, 69380 et 69390 sont écartés car partagés
+# avec des communes extérieures.
+METROPOLE_POSTAL_CODES = (
+    "69001,69002,69003,69004,69005,69006,69007,69008,69009,"
+    "69100,69110,69120,69130,69140,69150,69160,69190,69200,69230,69260,69300,69310,"
+    "69320,69330,69340,69350,69370,69410,69500,69520,69540,69570,69580,69600,69680,"
+    "69700,69760,69780,69800,69960"
+)
+
+
+def eco2mix_region() -> str:
+    """Région éCO2mix suivie : celle de Lyon (Bugey, Saint-Alban, barrages du Rhône)."""
+    return env("ECO2MIX_REGION", "Auvergne-Rhône-Alpes")
+
+
+def fuel_postal_codes() -> list[str]:
+    """Codes postaux des stations suivies (surcharge possible : FUEL_POSTAL_CODES)."""
+    raw = env("FUEL_POSTAL_CODES", METROPOLE_POSTAL_CODES)
+    return [code.strip() for code in raw.split(",") if code.strip()]
+
+
 BACKUP_DIR = Path(env("BACKUP_DIR", "/backups"))
 # Rotation : 7 sauvegardes quotidiennes + 4 hebdomadaires (celles du dimanche).
 BACKUP_KEEP_DAILY = int(env("BACKUP_KEEP_DAILY", "7"))

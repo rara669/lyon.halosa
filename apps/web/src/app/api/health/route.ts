@@ -8,7 +8,10 @@ const MAX_AGE_S = 30 * 60;
 export async function GET() {
   const health = await getHealth();
   if (!health) {
-    return Response.json({ status: "error", database: "unreachable" }, { status: 503 });
+    return Response.json(
+      { status: "error", database: "unreachable" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
   const fresh =
     health.velov_age_s !== null &&

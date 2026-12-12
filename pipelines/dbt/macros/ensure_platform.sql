@@ -11,7 +11,8 @@
     'tcl_stops', 'tcl_lines', 'tcl_alerts', 'tcl_passages',
     'tcl_park_rides', 'tcl_park_rides_live',
     'tcl_rt_trip_updates', 'tcl_rt_vehicles', 'tcl_rt_alerts',
-    'geo_zones', 'osm_nightlife', 'events_openagenda', 'air_quality'
+    'geo_zones', 'osm_nightlife', 'events_openagenda', 'air_quality',
+    'eco2mix_regional', 'eco2mix_national', 'fuel_prices_lyon', 'brent_prices', 'ecb_fx_rates'
   ]) }}
 {% endmacro %}
 

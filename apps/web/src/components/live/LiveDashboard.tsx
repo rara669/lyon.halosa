@@ -197,7 +197,12 @@ export function LiveDashboard({
       label: "Tests de qualité dbt",
       value: `${pipeline.testsPassed}/${pipeline.tests}`,
       unit: "réussis",
-      detail: `${pipeline.models} modèles reconstruits · ${pipeline.sourcesOk} sources à jour sur ${pipeline.sourcesTotal}`,
+      // même décompte que /sante : à jour sur le total, en signalant celles jamais collectées
+      detail: `${fmtNumber(pipeline.models)} modèles reconstruits · ${fmtNumber(pipeline.sourcesOk)} sources à jour sur ${fmtNumber(pipeline.sourcesTotal)}${
+        pipeline.sourcesTotal > pipeline.sourcesCollected
+          ? ` (${fmtNumber(pipeline.sourcesTotal - pipeline.sourcesCollected)} pas encore collectées)`
+          : ""
+      }`,
       state: freshState(
         pipeline.runAt,
         MAX_AGE_MIN.dbt,
@@ -211,17 +216,17 @@ export function LiveDashboard({
   return (
     <>
       <Band>
-        <p className={styles.status} role="status">
+        <p className={styles.status}>
           <span className={stale ? styles.pulseOff : styles.pulse} aria-hidden="true" />
-          {stale ? (
-            "Connexion perdue : affichage des dernières données reçues"
-          ) : (
-            <>
-              En direct
-              <span className={styles.countdown}>
-                {countdown === null ? "" : ` · prochaine mise à jour dans ${countdown} s`}
-              </span>
-            </>
+          {/* Seul l'état du flux est annoncé ; le compte à rebours, qui change chaque
+              seconde, reste hors de la région live (sinon une annonce par seconde). */}
+          <span role="status">
+            {stale ? "Connexion perdue\u00a0: affichage des dernières données reçues" : "En direct"}
+          </span>
+          {!stale && (
+            <span className={styles.countdown} aria-hidden="true">
+              {countdown === null ? "" : ` · prochaine mise à jour dans ${countdown}\u00a0s`}
+            </span>
           )}
         </p>
         <Board rows={rows} caption="État de Lyon en ce moment, source par source" />

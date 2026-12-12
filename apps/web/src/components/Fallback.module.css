@@ -1,0 +1,74 @@
+/* Pages de secours (404, erreur) : correspondances posées sur le quai, sans boîte */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+/* même instrument que le bouton du sélecteur de ligne (/tcl) */
+.button {
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--board);
+  border-radius: var(--radius);
+  background: var(--board);
+  color: var(--board-ink);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease-out;
+}
+
+.button:hover {
+  background: var(--board-2);
+}
+
+.reference {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+.heading {
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 1.6rem;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.destinations ul {
+  list-style: none;
+}
+
+.destinations li {
+  border-bottom: 1px solid var(--grid);
+}
+
+.link {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr;
+  gap: 4px 24px;
+  align-items: baseline;
+  padding: 14px 0;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.title {
+  font-family: var(--font-cond);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.link:hover .title {
+  color: var(--link);
+}
+
+@media (max-width: 560px) {
+  .link {
+    grid-template-columns: 1fr;
+  }
+}

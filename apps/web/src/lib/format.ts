@@ -7,17 +7,38 @@ const nf = (digits = 0) =>
 export const fmtNumber = (value: number | null | undefined, digits = 0) => {
   if (value == null || Number.isNaN(value)) return "–";
   const rounded = Number(value.toFixed(digits));
-  return nf(digits).format(rounded === 0 ? 0 : rounded); // jamais "-0"
+  // jamais "-0" ; vrai signe moins typographique (U+2212) plutôt que le trait d'union
+  return nf(digits).format(rounded === 0 ? 0 : rounded).replace(/^-/, "\u2212");
 };
 
 export const fmtCompact = (value: number) =>
   new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 export const fmtPercent = (share: number | null | undefined, digits = 0) =>
-  share == null ? "–" : `${nf(digits).format(share * 100)} %`;
+  share == null ? "–" : `${nf(digits).format(share * 100).replace(/^-/, "\u2212")}\u00a0%`; // insécable : jamais « % » seul en début de ligne
 
 export const fmtSigned = (value: number, digits = 1, unit = "") =>
   `${value > 0 ? "+" : value < 0 ? "−" : "±"}${nf(digits).format(Math.abs(value))}${unit}`;
+
+const euroLitre = new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 3,
+  maximumFractionDigits: 3,
+});
+
+/**
+ * Prix à la pompe : toujours au dixième de centime (3 décimales), comme sur les
+ * totems des stations, pour que "1,920 €" s'aligne sur "1,999 €". Unité séparée par
+ * une espace insécable ; `unit = null` rend le nombre seul (tableau du bandeau).
+ */
+export const fmtEuroLitre = (
+  value: number | null | undefined,
+  unit: "€" | "€/L" | null = "€",
+) => {
+  if (value == null || !Number.isFinite(value)) return "–";
+  const rounded = Number(value.toFixed(3));
+  const n = euroLitre.format(rounded === 0 ? 0 : rounded); // jamais "-0,000"
+  return unit ? `${n} ${unit}` : n;
+};
 
 export const fmtBytes = (bytes: number | null | undefined) => {
   if (bytes == null) return "–";
@@ -28,7 +49,7 @@ export const fmtBytes = (bytes: number | null | undefined) => {
     value /= 1024;
     i++;
   }
-  return `${nf(i === 0 ? 0 : 1).format(value)} ${units[i]}`;
+  return `${nf(i === 0 ? 0 : 1).format(value)}\u00a0${units[i]}`;
 };
 
 const dtf = (options: Intl.DateTimeFormatOptions) =>

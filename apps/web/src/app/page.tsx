@@ -48,8 +48,9 @@ export default function Home() {
               <li>
                 <span className={styles.step}>Ingestion</span>
                 <p>
-                  Des assets Dagster interrogent les API toutes les 2 à 15 minutes et stockent
-                  les réponses brutes (<code>raw.*</code>).
+                  Des assets Dagster interrogent les API à leur rythme, de 2&nbsp;minutes à
+                  1&nbsp;heure selon la source, et stockent les réponses brutes
+                  (<code>raw.*</code>).
                 </p>
               </li>
               <li>
@@ -61,7 +62,7 @@ export default function Home() {
               </li>
               <li>
                 <span className={styles.step}>Exposition</span>
-                <p>Ce site lit les tables « gold » avec un rôle en lecture seule.</p>
+                <p>Ce site lit les tables «&nbsp;gold&nbsp;» avec un rôle en lecture seule.</p>
               </li>
             </ol>
             <p className={styles.links}>
@@ -113,7 +114,7 @@ async function TonightSection() {
   const max = Math.max(...top.map((z) => z.n_venues), 1);
 
   return (
-    <Card title="Ce soir à Lyon" subtitle="Vie nocturne : événements à venir et quartiers animés">
+    <Card title="Ce soir à Lyon" subtitle={"Vie nocturne\u00a0: événements à venir et quartiers animés"}>
       {events.length > 0 ? (
         <ul className={styles.events}>
           {events.map((e) => (

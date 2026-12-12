@@ -36,6 +36,8 @@ class PostgresResource(dg.ConfigurableResource):
             password=self.password,
             dbname=self.dbname,
             application_name="lyon-pipelines",
+            # base injoignable : échouer vite plutôt qu'attendre le délai TCP du système
+            connect_timeout=10,
         ) as conn:
             yield conn
 

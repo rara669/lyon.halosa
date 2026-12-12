@@ -14,7 +14,7 @@ Secondary (served, not optimised for): Lyon residents who look up live weather, 
 
 ## Product Purpose
 
-lyon-halosta.fr ("Lyon Data") is a self-hosted data platform on the Lyon metropolis: TCL public transport, Vélo'v bike share, weather, air quality and nightlife, collected continuously from open data, historised, tested and exposed as live views, history, cross-source analyses, a dataset catalogue, pipeline health and an architecture page.
+lyon-dashboard.halosta.fr ("Lyon Data") is a self-hosted data platform on the Lyon metropolis: TCL public transport, Vélo'v bike share, weather, air quality, nightlife and energy (regional power mix, pump prices against Brent), collected continuously from open data, historised, tested and exposed as live views, history, cross-source analyses, a dataset catalogue, pipeline health and an architecture page.
 
 Success: a visitor leaving after 30 seconds is convinced **the data is real and alive** — collected right now, fresh to the minute, flowing through a working chain. Everything else (skill, rigour, insight about Lyon) follows from that proof.
 
@@ -24,16 +24,16 @@ Not a mock dashboard or a notebook screenshot: the numbers on screen are the cur
 
 ## Operating Context
 
-- Routes: `/` live, `/tcl` network, `/historique`, `/analyses` (+ `/analyses/jours-speciaux`), `/catalogue`, `/sante`, `/architecture`, `/api` (OpenAPI), `/dbt-docs`.
-- Live data refreshes every minute client-side; sources ingest every 2–15 min; dbt marts hourly.
+- Routes: `/` live, `/tcl` network, `/energie` energy, `/historique`, `/analyses` (+ `/analyses/jours-speciaux`), `/catalogue`, `/sante`, `/architecture`, `/en` (English overview), `/api` (OpenAPI), `/dbt-docs`.
+- Live data refreshes every minute client-side; sources ingest every 2 min to 1 h (reference data and market series daily); dbt marts and their tests run hourly.
 - Some sources are not yet configured (OpenAgenda, official Grand Lyon realtime, P+R live) and render empty states; young history makes several analyses show "not enough data yet" states. These states are normal and must look intentional.
 
 ## Capabilities and Constraints
 
 - Next.js 16 (cacheComponents), React 19, CSS Modules, Leaflet maps, hand-written accessible SVG charts. No Tailwind.
 - Low resource budget: one small VPS (~2 GB RAM), self-hosted everything.
-- All copy in French.
-- Content is data-dense: tables of ~120 TCL lines, 25 raw sources, 8 Dagster jobs.
+- All copy in French, except `/en`: a two-minute English overview for non-French recruiters (its footer and the header's skip link switch to English; the rest of the chrome stays French).
+- Content is data-dense: tables of ~120 TCL lines, 28 raw sources declared in dbt, 13 Dagster jobs, 91 dbt models and 126 data tests (counted 2026-12-12; the site always shows the live count from the last run).
 
 ## Brand Commitments
 

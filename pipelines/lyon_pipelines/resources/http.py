@@ -24,7 +24,7 @@ class HttpClientResource(dg.ConfigurableResource):
     timeout_seconds: float = 60.0
     max_attempts: int = 4
     backoff_seconds: float = 2.0
-    user_agent: str = "lyon-halosta-data-pipeline/0.1 (+https://lyon-halosta.fr)"
+    user_agent: str = "lyon-data-pipeline/0.1 (+https://lyon-dashboard.halosta.fr)"
 
     def request(
         self,

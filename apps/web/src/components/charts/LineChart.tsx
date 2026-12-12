@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { EmptyState } from "@/components/Card";
 import { formatter, type FormatKind } from "@/lib/format";
 import { DataTable, Legend, TooltipRows, type Series } from "./ChartParts";
-import { extent, linear, niceTicks, spreadIndices, toNumber } from "./scale";
+import { countPlotted, extent, linear, niceTicks, spreadIndices, toNumber } from "./scale";
 import { useWidth } from "./useWidth";
 import styles from "./charts.module.css";
 
@@ -24,11 +25,41 @@ type LineChartProps = {
   yDomain?: [number, number];
   /** voile sous la courbe (série unique uniquement) */
   area?: boolean;
+  /**
+   * Nombre minimal d'abscisses avec au moins une valeur pour tracer (2 par défaut :
+   * une courbe d'un seul point n'est qu'un axe vide avec une graduation).
+   */
+  minPoints?: number;
+  /** texte affiché à la place du graphique quand il n'y a pas assez de points */
+  emptyText?: React.ReactNode;
 };
 
 const M = { top: 12, right: 16, bottom: 26, left: 48 };
 
-export function LineChart({
+/**
+ * Courbes. Sans assez de points (moins de `minPoints` abscisses avec une valeur),
+ * affiche un état vide plutôt que des axes vides.
+ */
+export function LineChart({ minPoints = 2, emptyText, ...props }: LineChartProps) {
+  const nPlotted = countPlotted(
+    props.data,
+    props.x,
+    props.series.map((s) => s.key),
+  );
+  if (nPlotted < minPoints) {
+    return (
+      <EmptyState>
+        {emptyText ??
+          (nPlotted === 0
+            ? "Pas encore de données à tracer."
+            : "Pas encore assez de points pour tracer une courbe : elle apparaîtra avec les prochains relevés.")}
+      </EmptyState>
+    );
+  }
+  return <LineChartPlot {...props} />;
+}
+
+function LineChartPlot({
   caption,
   data,
   x,
@@ -39,7 +70,7 @@ export function LineChart({
   height = 240,
   yDomain,
   area = false,
-}: LineChartProps) {
+}: Omit<LineChartProps, "minPoints" | "emptyText">) {
   const [ref, measured] = useWidth<HTMLDivElement>();
   const width = measured ?? 0;
   const [active, setActive] = useState<number | null>(null);

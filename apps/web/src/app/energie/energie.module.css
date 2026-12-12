@@ -1,0 +1,223 @@
+.prose {
+  color: var(--ink-2);
+  max-width: 75ch;
+}
+
+.prose + .prose {
+  margin-top: 10px;
+}
+
+.note {
+  margin-top: 12px;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  max-width: 75ch;
+}
+
+/* le constat : jaune du tableau, comme une annonce en gare (même règle que /analyses) */
+.finding {
+  margin-top: 14px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--lumignon) 70%, var(--ink) 10%);
+  background: color-mix(in srgb, var(--lumignon) 16%, var(--surface));
+  border-radius: var(--radius);
+  color: var(--ink);
+  max-width: 85ch;
+}
+
+/* Les tableaux s'adaptent à la largeur de leur bloc (requêtes de conteneur, plus bas) :
+   rien n'est coupé à 375 px. Le défilement horizontal ne reste qu'en dernier recours
+   (écran très étroit, gros zoom), signalé par une ombre sur le bord qui déborde. */
+.tableWrap {
+  container-type: inline-size;
+  overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--page) 30%, transparent) left / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--page) 30%, transparent) right / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(42 31 45 / 0.2), transparent) left / 10px 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(42 31 45 / 0.2), transparent) right / 10px
+      100% no-repeat scroll;
+}
+
+.table {
+  font-size: 0.85rem;
+}
+
+.table th,
+.table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--grid);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+}
+
+.table thead th {
+  border-bottom-color: var(--axis);
+}
+
+.table tbody tr:last-child td,
+.table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+/* nom de station : à gauche, et peut passer à la ligne, contrairement aux chiffres */
+.table .station,
+.table .left {
+  text-align: left;
+  white-space: normal;
+  min-width: 16ch;
+}
+
+/* âge du prix, sous l'heure de mise à jour */
+.age {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 0.8rem;
+}
+
+/* ligne secondaire sous une cellule (stations, heure du prix) sur un bloc étroit */
+.table .sub {
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-muted);
+  white-space: normal;
+}
+
+/* groupes de stations par carburant : un filet plus marqué entre deux carburants */
+.group + .group {
+  border-top: 1px solid var(--axis);
+}
+
+.group th[scope="rowgroup"] {
+  vertical-align: top;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+@container (max-width: 520px) {
+  .table .wideOnly {
+    display: none;
+  }
+
+  .table .narrowOnly {
+    display: block;
+  }
+
+  .table th,
+  .table td {
+    padding: 6px 5px;
+  }
+
+  .table thead th:first-child,
+  .table tbody th {
+    padding-left: 0;
+  }
+
+  .table th:last-child,
+  .table td:last-child {
+    padding-right: 0;
+  }
+
+  /* en-têtes sur deux lignes plutôt que des colonnes coupées */
+  .table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
+  .table .station,
+  .table .left {
+    min-width: 0;
+  }
+}
+
+/* les trois moins chères par carburant, repliées sous le tableau */
+.more {
+  margin-top: 12px;
+}
+
+.more > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+.more[open] > summary {
+  margin-bottom: 8px;
+}
+
+/* bloc pleine largeur dans la grille à deux colonnes */
+.wide {
+  grid-column: 1 / -1;
+}
+
+/* Que paie-t-on dans un litre : 4 relevés sur une ligne, 2 × 2 sur tablette, 1 sur mobile */
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 0;
+}
+
+@media (max-width: 899px) {
+  .breakdown {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 559px) {
+  .breakdown {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* l'addition, en toutes lettres : les parts retombent sur le prix affiché */
+.sum {
+  margin-top: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--grid);
+  border-bottom: 1px solid var(--grid);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.sum strong {
+  color: var(--ink);
+}
+
+/* tableau par carburant à gauche, explication à droite */
+.breakdownBody {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px 48px;
+  align-items: start;
+}
+
+.breakdownBody .note {
+  margin-top: 0;
+}
+
+@media (max-width: 899px) {
+  .breakdownBody {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.2em;
+  color: var(--ink-2);
+  max-width: 75ch;
+}

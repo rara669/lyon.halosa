@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Lumignon : la flamme ambre dans son verre, sur l'indigo du tableau (cf. SiteHeader) -->
+  <rect width="32" height="32" rx="6" fill="#1b1730"/>
+  <g transform="translate(3 3) scale(1.3)">
+    <path d="M10 2.2c1.9 2 2.6 3.7 2.6 5 0 1.5-1.2 2.6-2.6 2.6S7.4 8.7 7.4 7.2c0-1.3.7-3 2.6-5Z" fill="#ffb347"/>
+    <path d="M5.5 10.5h9l-1.3 7.3H6.8Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+  </g>
+</svg>

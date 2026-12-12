@@ -35,13 +35,44 @@ RAW_RETENTION: dict[str, tuple[str, int]] = {
     "weather_forecast": ("days", 30),
     "air_quality": ("days", 30),
     "events_openagenda": ("days", 30),
+    "eco2mix_regional": ("days", 14),
+    "eco2mix_national": ("days", 14),
+    # chaque changement de prix est historisé dans fct_fuel_price_observations
+    "fuel_prices_lyon": ("days", 7),
     "tcl_stops": ("snapshots", 2),
     "tcl_lines": ("snapshots", 2),
     "tcl_park_rides": ("snapshots", 2),
     "geo_zones": ("snapshots", 2),
     "osm_nightlife": ("snapshots", 3),
-    # weather_archive : conservé intégralement (petit, et précieux pour les analyses).
+    # weather_archive, brent_prices, ecb_fx_rates : conservés intégralement (petits,
+    # et précieux pour les analyses).
 }
+
+
+# Catégorie des tables brutes que dbt ne déclare pas (ex. raw.gtfs_agency,
+# raw.gtfs_frequencies : chargées par le loader GTFS mais lues par aucun modèle),
+# déduite du préfixe. Sans cela, elles tombaient dans « plateforme ».
+RAW_PREFIX_CATEGORIES: dict[str, str] = {
+    "tcl_": "tcl",
+    "velov_": "velov",
+    "weather_": "meteo",
+    "air_": "air",
+    "geo_": "geo",
+}
+
+
+def catalog_category(schema: str, name: str, dbt_category: str | None) -> str:
+    """Catégorie d'une table du catalogue : dbt d'abord, sinon déduite du nom."""
+    if name.startswith("gtfs_"):
+        # tout le GTFS est du TCL : raw.gtfs_* (déclarées ou non) et ops.gtfs_feed
+        return "tcl"
+    if dbt_category:
+        return dbt_category
+    if schema == "raw":
+        for prefix, category in RAW_PREFIX_CATEGORIES.items():
+            if name.startswith(prefix):
+                return category
+    return "plateforme"
 
 
 def _dbt_docs() -> dict[tuple[str, str], dict]:
@@ -116,7 +147,7 @@ def dataset_catalog(postgres: PostgresResource) -> dg.MaterializeResult:
                     "schema_name": schema,
                     "table_name": name,
                     "layer": LAYERS[schema],
-                    "category": doc.get("category") or "plateforme",
+                    "category": catalog_category(schema, name, doc.get("category")),
                     "object_type": "vue" if table_type == "VIEW" else "table",
                     "description": doc.get("description"),
                     "columns": [

@@ -82,9 +82,17 @@ def _pg_env(postgres: PostgresResource) -> dict[str, str]:
     }
 
 
+# Plafond d'un pg_dump / pg_restore (quelques minutes en temps normal). Sans lui,
+# un outil bloqué (verrou, réseau) occuperait pour toujours l'un des 2 créneaux
+# de run de l'instance et bloquerait les jobs de collecte.
+PG_TOOL_TIMEOUT_S = 30 * 60
+
+
 def _run(args: list[str], env: dict[str, str]) -> str:
     """Lance un outil PostgreSQL ; en cas d'échec, son message d'erreur remonte dans Dagster."""
-    result = subprocess.run(args, env=env, capture_output=True, text=True)
+    result = subprocess.run(
+        args, env=env, capture_output=True, text=True, timeout=PG_TOOL_TIMEOUT_S
+    )
     if result.returncode != 0:
         raise RuntimeError(f"{args[0]} a échoué : {result.stderr.strip()[-2000:]}")
     return result.stdout

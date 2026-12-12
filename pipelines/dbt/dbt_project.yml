@@ -36,6 +36,7 @@ models:
       tcl: { +meta: { category: tcl } }
       geo: { +meta: { category: geo } }
       vie_nocturne: { +meta: { category: vie_nocturne } }
+      energie: { +meta: { category: energie } }
     # gold : ce que lit le site
     marts:
       +schema: marts

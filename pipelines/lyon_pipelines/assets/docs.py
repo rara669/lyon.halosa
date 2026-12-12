@@ -33,6 +33,7 @@ def dbt_docs(context: dg.AssetExecutionContext, postgres: PostgresResource) -> d
             cwd=lyon_dbt_project.project_dir,
             capture_output=True,
             text=True,
+            timeout=15 * 60,  # ne jamais occuper indéfiniment un des 2 créneaux de run
         )
         if result.returncode != 0:
             raise RuntimeError(f"dbt docs generate a échoué : {result.stdout[-2000:]}")

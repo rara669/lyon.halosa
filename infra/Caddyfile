@@ -1,12 +1,24 @@
 # Caddy obtient et renouvelle automatiquement les certificats HTTPS (Let's Encrypt).
-# Prérequis DNS : lyon-halosta.fr et dagster.lyon-halosta.fr → IP du VPS.
+# Hôtes tirés de DOMAIN (infra/.env), par défaut lyon-dashboard.halosta.fr.
+# Prérequis DNS : <DOMAIN> et dagster.<DOMAIN> → IP du VPS (enregistrements A/AAAA).
+
+# HTTPS seulement : le navigateur ne retente plus jamais en clair (1 an).
+# Sans includeSubDomains : le domaine parent n'est pas géré ici.
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
 
 {$DOMAIN} {
+	import security
 	encode zstd gzip
 	reverse_proxy web:3000
 }
 
 dagster.{$DOMAIN} {
+	import security
 	basic_auth {
 		{$DAGSTER_AUTH_USER} {$DAGSTER_AUTH_HASH}
 	}

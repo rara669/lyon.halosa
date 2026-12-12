@@ -2,7 +2,7 @@
 
 // Fond de carte commun. Leaflet touche à `window` : ce fichier n'est jamais
 // rendu côté serveur (il est chargé via next/dynamic + ssr: false).
-import { MapContainer, TileLayer } from "react-leaflet";
+import { MapContainer, TileLayer, ZoomControl } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import styles from "./map.module.css";
 
@@ -32,7 +32,10 @@ export function BaseMap({
         className={`${styles.map} ${tall ? styles.tall : ""}`}
         scrollWheelZoom={false}
         preferCanvas={preferCanvas}
+        zoomControl={false}
       >
+        {/* boutons de zoom nommés en français (Leaflet : « Zoom in / out » par défaut) */}
+        <ZoomControl zoomInTitle="Zoom avant" zoomOutTitle="Zoom arrière" />
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

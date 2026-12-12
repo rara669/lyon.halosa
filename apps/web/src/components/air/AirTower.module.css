@@ -1,0 +1,324 @@
+/* La tour de l'air : une scène de nuit (comme le tableau), la légende sur le quai. */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+}
+
+.wrap {
+  display: grid;
+  gap: 12px;
+  padding: 20px clamp(16px, 2.5vw, 28px) 16px;
+  border-radius: var(--radius);
+  background: var(--board);
+  color: var(--board-ink);
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 32px);
+  align-items: end;
+}
+
+.tower {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.halo {
+  fill: var(--aqi);
+  opacity: 0.55;
+  transition: fill 0.4s ease-out;
+  animation: switch-on-halo 0.6s ease-out;
+}
+
+.crown {
+  fill: var(--aqi);
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 0.8;
+  transition: fill 0.4s ease-out;
+  animation: switch-on 0.6s ease-out;
+}
+
+.city {
+  fill: #221d3c;
+}
+
+.window {
+  fill: #3a3360;
+}
+
+.lit {
+  fill: var(--lumignon);
+  opacity: 0.75;
+}
+
+/* le sommet « s'allume » à chaque nouveau jour */
+@keyframes switch-on {
+  0% {
+    opacity: 0.25;
+  }
+  45% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes switch-on-halo {
+  0% {
+    opacity: 0.1;
+  }
+  45% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+
+.readout {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.date {
+  font-family: var(--font-cond);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--board-head);
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.figure {
+  font-family: var(--font-cond);
+  font-size: var(--fig-xl);
+  font-weight: 700;
+  line-height: 1;
+  font-feature-settings: "tnum";
+  color: var(--lumignon);
+}
+
+.unit {
+  font-size: 0.9rem;
+  color: var(--board-dim);
+}
+
+.band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-cond);
+  font-size: 1.45rem;
+  font-weight: 600;
+}
+
+.swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--aqi);
+  box-shadow: 0 0 12px var(--aqi);
+  transition: background 0.4s ease-out;
+}
+
+.meaning {
+  max-width: 46ch;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--board-dim);
+}
+
+.meta {
+  font-size: 0.82rem;
+  color: var(--board-head);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--board-rule);
+  border-radius: var(--radius-sm);
+  background: var(--board-2);
+  color: var(--board-ink);
+  font: 600 0.95rem var(--font-cond);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.play span {
+  color: var(--lumignon);
+  font-size: 0.8rem;
+}
+
+.play:hover:not(:disabled) {
+  border-color: var(--lumignon);
+}
+
+.play:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.play:focus-visible,
+.slider:focus-visible {
+  outline: 2px solid var(--lumignon);
+  outline-offset: 2px;
+}
+
+.slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--lumignon);
+}
+
+.strip {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip li {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px;
+  opacity: 0.8;
+  cursor: pointer;
+  transition: opacity 0.15s ease-out;
+}
+
+.strip li:hover,
+.strip .current {
+  opacity: 1;
+}
+
+.strip .current {
+  outline: 2px solid var(--board-ink);
+  outline-offset: 1px;
+}
+
+/* ── Légende ─────────────────────────────────────────── */
+.legend {
+  display: grid;
+  gap: 12px;
+}
+
+.legendTitle {
+  font-family: var(--font-cond);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.legendList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legendList li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--grid);
+}
+
+.legendSwatch {
+  grid-row: span 2;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(42, 31, 45, 0.25);
+}
+
+.legendName {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legendRange {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.legendMeaning {
+  font-size: 0.88rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+.legendNote {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .stage {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .band {
+    font-size: 1.2rem;
+  }
+
+  .controls {
+    flex-wrap: wrap;
+  }
+
+  .slider {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo,
+  .crown,
+  .swatch {
+    animation: none;
+    transition: none;
+  }
+}

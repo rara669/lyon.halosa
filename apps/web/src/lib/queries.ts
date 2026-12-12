@@ -322,6 +322,9 @@ export type DisruptionWeather = {
   dimension: "précipitations" | "température";
   bucket: string;
   n_hours: number;
+  /** heures servies par la source officielle / par le secours GTFS-RT bus-tracker */
+  n_hours_grandlyon: number;
+  n_hours_bus_tracker: number;
   avg_active_alerts: number;
   avg_lines_affected: number;
 };
@@ -329,7 +332,8 @@ export type DisruptionWeather = {
 export async function getDisruptionsVsWeather() {
   return db(
     (sql) => sql<DisruptionWeather[]>`
-      select dimension, bucket, n_hours, avg_active_alerts, avg_lines_affected
+      select dimension, bucket, n_hours, n_hours_grandlyon, n_hours_bus_tracker,
+             avg_active_alerts, avg_lines_affected
       from marts.mart_disruptions_vs_weather`,
   );
 }
@@ -420,24 +424,35 @@ export async function getSourceFreshness() {
 
 export type JobHealth = {
   job_name: string;
+  /** runs terminés (succès, échec ou annulation) : les runs en cours ne comptent pas */
   n_runs: number;
   n_success: number;
   n_failure: number;
+  /** runs encore en cours (non comptés dans n_runs) */
+  n_running: number;
+  /** statut du tout dernier run, en cours compris */
   last_status: string;
+  /** statut du dernier run TERMINÉ : c'est lui qui dit si le job est en échec */
+  last_finished_status: string | null;
   last_started_at: Date | null;
   avg_duration_s: number | null;
 };
+
+const FINISHED_RUN = `status in ('SUCCESS', 'FAILURE', 'CANCELED')`;
 
 export async function getJobHealth() {
   return db(
     (sql) => sql<JobHealth[]>`
       select job_name,
-             count(*) as n_runs,
+             count(*) filter (where ${sql.unsafe(FINISHED_RUN)}) as n_runs,
              count(*) filter (where status = 'SUCCESS') as n_success,
              count(*) filter (where status = 'FAILURE') as n_failure,
+             count(*) filter (where not ${sql.unsafe(FINISHED_RUN)}) as n_running,
              (array_agg(status order by started_at desc nulls last))[1] as last_status,
+             (array_agg(status order by started_at desc nulls last)
+               filter (where ${sql.unsafe(FINISHED_RUN)}))[1] as last_finished_status,
              max(started_at) as last_started_at,
-             round(avg(duration_s), 1) as avg_duration_s
+             round(avg(duration_s) filter (where ${sql.unsafe(FINISHED_RUN)}), 1) as avg_duration_s
       from ops.pipeline_runs
       where job_name <> '__ASSET_JOB' and started_at >= now() - interval '24 hours'
       group by job_name
@@ -515,9 +530,10 @@ export async function getLiveFreshness() {
 
 // ── Réseau TCL ────────────────────────────────────────────────────────────
 // Ordre d'affichage : métro, funiculaire, tram, puis bus (C1, C2… avant 2, 3…).
+// Le « C d'abord » ne vaut que pour les bus Chrono : le métro reste A, B, C, D.
 const LINE_ORDER = `
   array_position(array['Métro','Funiculaire','Tramway','Bus'], mode_label),
-  (line_code ~ '^C') desc,
+  (mode_label = 'Bus' and line_code ~ '^C') desc,
   coalesce(nullif(regexp_replace(line_code, '\\D', '', 'g'), '')::int, 9999),
   line_code`;
 
@@ -529,16 +545,52 @@ export type TclLine = {
   terminus_b: string | null;
 };
 
+/**
+ * Catégorie de service (dim_tcl_lines.service_category). Seule « reguliere » est
+ * le réseau commercial : le référentiel compte aussi ~590 circuits scolaires,
+ * des bus relais, des navettes et les lignes interurbaines intégrées.
+ */
+export type ServiceCategory =
+  | "reguliere"
+  | "interurbaine"
+  | "scolaire"
+  | "remplacement"
+  | "evenementielle"
+  | "a_la_demande";
+
+/** Ordre d'affichage des catégories (réseau régulier d'abord). */
+export const SERVICE_CATEGORIES: ServiceCategory[] = [
+  "reguliere",
+  "interurbaine",
+  "scolaire",
+  "remplacement",
+  "evenementielle",
+  "a_la_demande",
+];
+const CATEGORY_ORDER = `array_position(array[${SERVICE_CATEGORIES.map((c) => `'${c}'`).join(",")}], service_category)`;
+
+export type TclLineOption = TclLine & {
+  service_category: ServiceCategory;
+  /** nom long GTFS, repli quand le référentiel n'a pas de terminus */
+  line_long_name: string | null;
+};
+
 export async function getTclLines() {
   return db(
-    (sql) => sql<TclLine[]>`
-      select line_code, mode_label, color_hex, terminus_a, terminus_b
-      from marts.dim_tcl_lines order by ${sql.unsafe(LINE_ORDER)}`,
+    (sql) => sql<TclLineOption[]>`
+      select line_code, mode_label, color_hex, terminus_a, terminus_b,
+             service_category, line_long_name
+      from marts.dim_tcl_lines
+      order by ${sql.unsafe(CATEGORY_ORDER)},
+               ${sql.unsafe(LINE_ORDER)}`,
   );
 }
 
 export type TclNetworkSummary = {
+  /** lignes du réseau régulier, par mode */
   modes: { mode_label: string; n_lines: number }[];
+  /** lignes hors réseau régulier (scolaires, bus relais, interurbaines…) */
+  others: { service_category: ServiceCategory; n_lines: number }[];
   n_stops: number;
   n_accessible_stops: number;
   n_rail_stops: number;
@@ -548,11 +600,17 @@ export type TclNetworkSummary = {
 
 export async function getTclNetworkSummary() {
   return db(async (sql): Promise<TclNetworkSummary> => {
-    const [modes, stops, parks] = await Promise.all([
+    const [modes, others, stops, parks] = await Promise.all([
       sql<{ mode_label: string; n_lines: number }[]>`
         select mode_label, count(*) as n_lines from marts.dim_tcl_lines
+        where service_category = 'reguliere'
         group by mode_label
         order by array_position(array['Métro','Funiculaire','Tramway','Bus'], mode_label)`,
+      sql<{ service_category: ServiceCategory; n_lines: number }[]>`
+        select service_category, count(*) as n_lines from marts.dim_tcl_lines
+        where service_category <> 'reguliere'
+        group by service_category
+        order by ${sql.unsafe(CATEGORY_ORDER)}`,
       sql<{ n_stops: number; n_accessible_stops: number; n_rail_stops: number }[]>`
         select count(*) as n_stops,
                count(*) filter (where is_accessible) as n_accessible_stops,
@@ -562,7 +620,7 @@ export async function getTclNetworkSummary() {
         select count(*) as n_park_rides, coalesce(sum(capacity), 0) as park_ride_capacity
         from marts.dim_tcl_park_rides`,
     ]);
-    return { modes: [...modes], ...stops[0], ...parks[0] };
+    return { modes: [...modes], others: [...others], ...stops[0], ...parks[0] };
   });
 }
 

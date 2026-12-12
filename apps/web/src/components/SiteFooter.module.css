@@ -4,6 +4,7 @@
   background: var(--board);
   color: var(--board-dim);
   font-size: 0.9rem;
+  --focus-ring: var(--lumignon);
 }
 
 .inner {

@@ -6,7 +6,7 @@ import { Card, CardSkeleton, EmptyState, Unavailable } from "@/components/Card";
 import { Grid, PageBody, PageHeader, Section } from "@/components/PageHeader";
 import { StatusDot } from "@/components/StatTile";
 import { fmtBytes, fmtDateTime, fmtNumber, fmtPercent, fmtTime } from "@/lib/format";
-import { computeFreshness } from "@/lib/health";
+import { computeFreshness, summarizeJobs, type JobsSummary } from "@/lib/health";
 import {
   getJobHealth,
   getLastDbtRun,
@@ -28,6 +28,10 @@ const JOB_LABELS: Record<string, string> = {
   velov_facts: "Faits Vélo'v partitionnés (1 h)",
   marts_hourly: "dbt + catalogue (1 h)",
   daily_refresh: "Référentiels & purge (quotidien)",
+  power_mix_live: "Mix électrique régional, RTE (15 min)",
+  fuel_prices_live: "Prix des carburants à Lyon (30 min)",
+  energy_markets_daily: "Brent + taux BCE (quotidien)",
+  backup: "Sauvegarde + test de restauration (quotidien)",
 };
 
 export default function SantePage() {
@@ -67,8 +71,35 @@ async function loadHealth() {
   if (!sources || !live || !jobs || !failures || !dbt) return null;
   const freshness = computeFreshness(sources, live);
   const tests = dbt.filter((r) => r.resource_type === "test");
-  const models = dbt.filter((r) => r.resource_type !== "test");
+  // seuls les modèles : les seeds ne sont pas des « modèles construits »
+  const models = dbt.filter((r) => r.resource_type === "model");
   return { freshness, jobs, failures, dbt, tests, models };
+}
+
+const plural = (n: number, word: string) => `${fmtNumber(n)} ${word}${n > 1 ? "s" : ""}`;
+
+function runsDetail(r: JobsSummary): string {
+  const base = `${fmtNumber(r.success)} sur ${plural(r.runs, "run")} terminé${r.runs > 1 ? "s" : ""}`;
+  if (r.state === "failing") {
+    return `${base} · dernier run en échec : ${r.failingJobs.map((j) => JOB_LABELS[j] ?? j).join(", ")}`;
+  }
+  if (r.state === "recovered") {
+    return `${base} · ${plural(r.runs - r.success, "échec")}, mais le dernier run de chaque job a réussi`;
+  }
+  return r.running ? `${base} · ${plural(r.running, "run")} en cours` : base;
+}
+
+function runsState(r: JobsSummary): BoardRow["state"] {
+  switch (r.state) {
+    case "failing":
+      return { tone: "late", label: `${plural(r.failingJobs.length, "job")} en échec` };
+    case "recovered":
+      return { tone: "late", label: "Rétablis" };
+    case "ok":
+      return { tone: "ok", label: "Tous verts" };
+    default:
+      return { tone: "off", label: "Aucun run" };
+  }
 }
 
 /** Tableau du bandeau : la plateforme, comme un tableau de départs. */
@@ -79,9 +110,7 @@ async function HealthBoard() {
   const ok = freshness.filter((f) => f.tone === "good").length;
   const collected = freshness.filter((f) => f.tone !== "neutral").length;
   const late = freshness.filter((f) => f.tone === "warning" || f.tone === "critical").length;
-  const totalRuns = jobs.reduce((s, j) => s + j.n_runs, 0);
-  const totalSuccess = jobs.reduce((s, j) => s + j.n_success, 0);
-  const failing = jobs.filter((j) => j.last_status === "FAILURE");
+  const runs = summarizeJobs(jobs);
   const testsPassed = tests.filter((t) => t.status === "pass").length;
   const lastLoad = freshness.map((f) => f.last).filter(Boolean).sort((a, b) => +new Date(b!) - +new Date(a!))[0];
   const rows: BoardRow[] = [
@@ -100,11 +129,9 @@ async function HealthBoard() {
         .filter((d): d is Date => d != null)
         .sort((a, b) => +new Date(b) - +new Date(a))[0],
       label: "Runs Dagster réussis, 24 h",
-      value: totalRuns ? fmtPercent(totalSuccess / totalRuns, 1) : "––",
-      detail: `${fmtNumber(totalSuccess)} sur ${fmtNumber(totalRuns)} runs`,
-      state: failing.length
-        ? { tone: "late", label: `${failing.length} job${failing.length > 1 ? "s" : ""} en échec` }
-        : { tone: "ok", label: "Tous verts" },
+      value: runs.successRate === null ? "––" : fmtPercent(runs.successRate, 1),
+      detail: runsDetail(runs),
+      state: runsState(runs),
     },
     {
       key: "tests",
@@ -206,18 +233,21 @@ async function Health() {
                       <td>
                         <StatusDot
                           tone={
-                            j.last_status === "SUCCESS"
+                            j.last_finished_status === "SUCCESS"
                               ? "good"
-                              : j.last_status === "FAILURE"
+                              : j.last_finished_status === "FAILURE"
                                 ? "critical"
                                 : "neutral"
                           }
                         >
-                          {j.last_status === "SUCCESS"
+                          {j.last_finished_status === "SUCCESS"
                             ? "Succès"
-                            : j.last_status === "FAILURE"
+                            : j.last_finished_status === "FAILURE"
                               ? "Échec"
-                              : "En cours"}
+                              : j.last_finished_status === "CANCELED"
+                                ? "Annulé"
+                                : "En cours"}
+                          {j.last_finished_status && j.n_running > 0 ? " · un run en cours" : ""}
                         </StatusDot>
                       </td>
                       <td className={styles.num}>

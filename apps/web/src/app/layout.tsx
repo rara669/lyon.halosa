@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -22,13 +23,33 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
+const DEFAULT_TITLE = "Lyon Data — la ville en données, en direct";
+
 export const metadata: Metadata = {
+  // base des URL absolues (aperçus de partage, icônes)
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Lyon Data — la ville en données, en direct",
-    template: "%s · Lyon Data",
+    default: DEFAULT_TITLE,
+    template: `%s · ${SITE_NAME}`,
   },
-  description:
-    "Plateforme de données sur Lyon : TCL, Vélo'v, météo et vie nocturne, collectées en continu, historisées et analysées.",
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: {
+    type: "website",
+    locale: "fr_FR",
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary",
+    title: DEFAULT_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1b1730", // --board : la barre du navigateur prolonge le bandeau de nuit
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -9,7 +9,7 @@
 // chargées que si un calque ou un zoom les demande.
 
 import L from "leaflet";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { CircleMarker, GeoJSON, Marker, Pane, Popup, useMap, useMapEvents } from "react-leaflet";
 import type {
   NetworkLine,
@@ -176,6 +176,7 @@ export default function LiveMap({
   const [zoom, setZoom] = useState(13);
   const [query, setQuery] = useState("");
   const q = query.trim().toUpperCase();
+  const searchId = useId();
 
   const positions = useTrainPositions(railTrains, railTraces);
   const trainIcons = useTrainIcons(railTrains);
@@ -264,19 +265,25 @@ export default function LiveMap({
             </button>
           ))}
         </div>
-        <label className={styles.searchWrap}>
-          <span className="visually-hidden">Isoler une ligne</span>
+        <div className={styles.searchWrap}>
+          {/* libellé explicite (for/id) : le placeholder n'est pas un nom accessible */}
+          <label htmlFor={searchId} className="visually-hidden">
+            Isoler une ligne sur la carte (code de ligne)
+          </label>
           <input
+            id={searchId}
             className={styles.search}
             type="search"
-            placeholder="Ligne : A, T1, C3…"
+            placeholder={"Ligne\u00a0: A, T1, C3…"}
+            autoComplete="off"
+            spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </label>
+        </div>
       </div>
 
-      <BaseMap label="Carte en direct : métro, tram, bus et Vélo'v" tall>
+      <BaseMap label={"Carte en direct\u00a0: métro, tram, bus et Vélo'v"} tall>
         <ZoomWatcher onZoom={setZoom} />
         <FitTo geometries={fitTarget} />
         <Pane name="bus-lines" style={{ zIndex: 405 }} />
@@ -364,7 +371,7 @@ export default function LiveMap({
             <Popup>
               <strong>{s.stop_name}</strong>
               <br />
-              Lignes : {s.line_codes.join(", ")}
+              Lignes&nbsp;: {s.line_codes.join(", ")}
               <br />
               <span className={styles.popupMuted}>
                 {s.is_accessible ? "Accessible PMR" : "Accessibilité PMR non signalée"}
@@ -410,6 +417,7 @@ export default function LiveMap({
                 key={train.trip_id}
                 position={latLng}
                 icon={trainIcons.get(train.line_code)}
+                title={`${train.mode_label ?? "Métro"} ${train.line_code} vers ${train.headsign}`}
                 zIndexOffset={1000}
               >
                 <Popup>
@@ -418,7 +426,7 @@ export default function LiveMap({
                   </strong>{" "}
                   → {train.headsign}
                   <br />
-                  {atStop ? "À quai ou en approche : " : "Prochain arrêt : "}
+                  {atStop ? "À quai ou en approche\u00a0: " : "Prochain arrêt\u00a0: "}
                   {nextStop}
                   <br />
                   <span className={styles.popupMuted}>
@@ -430,7 +438,12 @@ export default function LiveMap({
 
         {layers.parks &&
           network?.parkRides.map((p) => (
-            <Marker key={p.park_ride_id} position={[p.latitude, p.longitude]} icon={prIcon}>
+            <Marker
+              key={p.park_ride_id}
+              position={[p.latitude, p.longitude]}
+              icon={prIcon}
+              title={`Parc relais ${p.park_ride_name}`}
+            >
               <Popup>
                 <strong>Parc relais {p.park_ride_name}</strong>
                 <br />
@@ -446,10 +459,15 @@ export default function LiveMap({
           ))}
       </BaseMap>
 
+      {/* Résultat de la recherche annoncé aux lecteurs d'écran (région toujours présente) */}
+      <p className="visually-hidden" role="status">
+        {match ? `Ligne isolée\u00a0: ${match.label}` : q ? `Aucune ligne «\u00a0${query.trim()}\u00a0».` : ""}
+      </p>
+
       {/* Légende : une ligne, seulement pour ce qui est affiché */}
       <div className={styles.keyRow}>
         {match && <span className={styles.keyMatch}>{match.label}</span>}
-        {q && !match && <span>Aucune ligne « {query.trim()} ».</span>}
+        {q && !match && <span>Aucune ligne «&nbsp;{query.trim()}&nbsp;».</span>}
         {layers.rail && (
           <>
             <span className={styles.keyItem}>
@@ -475,9 +493,10 @@ export default function LiveMap({
       </div>
       {layers.rail && (
         <p className={styles.hint}>
-          La position réelle des rames de métro n&apos;est pas publiée : elle est estimée chaque
-          seconde d&apos;après l&apos;horaire TCL (service adapté en cas de grève ou de travaux).
-          Trams et bus : positions temps réel (GTFS-RT). Stations visibles en zoomant.
+          La position réelle des rames de métro n&apos;est pas publiée&nbsp;: elle est estimée
+          chaque seconde d&apos;après l&apos;horaire TCL (service adapté en cas de grève ou de
+          travaux). Trams et bus&nbsp;: positions temps réel (GTFS-RT). Stations visibles en
+          zoomant.
         </p>
       )}
     </div>

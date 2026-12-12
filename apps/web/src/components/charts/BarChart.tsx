@@ -4,9 +4,11 @@ import { useState } from "react";
 import { formatter, type FormatKind } from "@/lib/format";
 import { EmptyState } from "@/components/Card";
 import { DataTable, Legend, TooltipRows, type Series } from "./ChartParts";
+import { signedLabel } from "./scale";
 import styles from "./charts.module.css";
 
 type Row = { label: string; values: Record<string, number> };
+
 
 /**
  * Barres horizontales : une série (éventuellement signée, ex. un écart) ou
@@ -40,8 +42,11 @@ export function BarChart({
       </EmptyState>
     );
   }
-  const valueFormat = formatter(valueKind);
-  const totalFormat = formatter(totalKind ?? valueKind);
+  // Écart signé : toujours un signe, et le vrai signe moins (−) plutôt que le trait d'union
+  const withSign = (f: (v: number) => string) =>
+    signed ? (v: number) => signedLabel(v, f(v)) : f;
+  const valueFormat = withSign(formatter(valueKind));
+  const totalFormat = withSign(formatter(totalKind ?? valueKind));
   const totals = rows.map((r) => series.reduce((sum, s) => sum + (r.values[s.key] ?? 0), 0));
   const maxAbs = Math.max(1e-9, ...totals.map((t) => Math.abs(t)));
   // en mode signé, la ligne de base est au centre

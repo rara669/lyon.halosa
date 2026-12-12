@@ -4,7 +4,8 @@ import { expect, test } from "@playwright/test";
 // momentanément indisponibles » (voir src/lib/db.ts). Sur une base saine, même
 // vide, ce message ne doit JAMAIS apparaître : sa présence trahit une requête
 // SQL cassée (colonne renommée, table absente, droit manquant…).
-const UNAVAILABLE = /momentanément indisponibles/;
+// La page anglaise /en a son propre message : « The database is not answering ».
+const UNAVAILABLE = /momentanément indisponibles|database is not answering/;
 
 const PAGES = [
   { path: "/", heading: "Lyon, en ce moment" },
@@ -20,6 +21,8 @@ const PAGES = [
   { path: "/catalogue", heading: "Où sont stockées les données" },
   { path: "/sante", heading: "Santé des pipelines" },
   { path: "/architecture", heading: "Architecture de la plateforme" },
+  { path: "/en", heading: "Lyon Data, in two minutes" },
+  { path: "/energie", heading: "L'énergie à Lyon" },
 ];
 
 for (const { path, heading } of PAGES) {
@@ -73,9 +76,34 @@ test.describe("API publique", () => {
 
   test("/api/velov/forecast valide ses paramètres", async ({ request }) => {
     expect((await request.get("/api/velov/forecast?station=abc")).status()).toBe(400);
+    expect((await request.get("/api/velov/forecast?station=1e20")).status()).toBe(400);
+    expect((await request.get("/api/velov/forecast?station=")).status()).toBe(400);
     const all = await request.get("/api/velov/forecast");
     expect(all.status()).toBe(200);
     expect(await all.json()).toHaveProperty("stations");
+  });
+
+  test("/api/energy/power valide ses paramètres et expose le mix", async ({ request }) => {
+    for (const bad of ["abc", "0", "169", "2.5"]) {
+      expect((await request.get(`/api/energy/power?hours=${bad}`)).status(), bad).toBe(400);
+    }
+    const res = await request.get("/api/energy/power?hours=24");
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    // base vide (CI) : live = null et listes vides, mais la forme est garantie
+    expect(Object.keys(body)).toEqual(expect.arrayContaining(["live", "quarter_hours", "daily"]));
+    expect(Array.isArray(body.quarter_hours)).toBe(true);
+  });
+
+  test("/api/energy/fuel valide ses paramètres et expose prix et Brent", async ({ request }) => {
+    expect((await request.get("/api/energy/fuel?fuel=kerosene")).status()).toBe(400);
+    const res = await request.get("/api/energy/fuel?fuel=gazole");
+    expect(res.status()).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body)).toEqual(
+      expect.arrayContaining(["fuels", "cheapest", "brent", "vs_brent_daily", "passthrough"]),
+    );
+    expect(body.cheapest.every((s: { fuel_code: string }) => s.fuel_code === "gazole")).toBe(true);
   });
 
   test("/api/live expose météo, air, Vélo'v, rames et TCL", async ({ request }) => {
@@ -84,5 +112,32 @@ test.describe("API publique", () => {
       expect.arrayContaining(["weather", "air", "velov", "railTrains", "tcl", "generatedAt"]),
     );
     expect(Array.isArray(live.railTrains)).toBe(true);
+  });
+});
+
+test.describe("Robustesse du site", () => {
+  test.skip(({ isMobile }) => isMobile, "pas de mise en page : une seule exécution suffit");
+
+  test("une adresse inconnue renvoie la page 404 du site", async ({ page }) => {
+    const response = await page.goto("/cette-page-n-existe-pas");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Voie inconnue");
+    await expect(page.getByRole("navigation", { name: "Correspondances" })).toBeVisible();
+  });
+
+  test("robots.txt et sitemap.xml pointent vers le site", async ({ request }) => {
+    const robots = await (await request.get("/robots.txt")).text();
+    expect(robots).toMatch(/^Sitemap: https?:\/\/.+\/sitemap\.xml$/m);
+    const sitemap = await request.get("/sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    expect(await sitemap.text()).toContain("/architecture</loc>");
+  });
+
+  test("en-têtes de sécurité sur les pages", async ({ request }) => {
+    const headers = (await request.get("/historique")).headers();
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(headers["x-powered-by"]).toBeUndefined();
   });
 });

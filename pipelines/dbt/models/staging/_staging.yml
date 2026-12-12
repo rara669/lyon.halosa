@@ -96,3 +96,48 @@ models:
     columns:
       - name: hour
         data_tests: [unique, not_null]
+
+  # ── Énergie à Lyon ───────────────────────────────────────────────────────
+  - name: stg_eco2mix__regional
+    description: >
+      Mix électrique d'Auvergne-Rhône-Alpes (RTE éCO2mix temps réel), un quart d'heure mesuré
+      par ligne et par snapshot. Signes RTE : pompage et charge des batteries négatifs,
+      échanges négatifs = la région exporte.
+    columns:
+      - name: measured_at
+        data_tests: [not_null]
+      - name: consumption_mw
+        description: Consommation régionale (MW).
+        data_tests: [not_null]
+  - name: stg_eco2mix__national
+    description: Mix électrique national (RTE éCO2mix temps réel) avec le taux de CO2 officiel (g/kWh).
+    columns:
+      - name: measured_at
+        data_tests: [not_null]
+      - name: co2_g_per_kwh
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 1000 }
+  - name: int_eco2mix__national_factor
+    description: >
+      Facteur d'émission national des filières combustibles (g CO2/kWh) par quart d'heure :
+      taux de CO2 × production totale ÷ production gaz + charbon + fioul + bioénergies.
+    columns:
+      - name: measured_at
+        data_tests: [unique, not_null]
+  - name: stg_fuel__station_prices
+    description: >
+      Prix à la pompe des stations de la Métropole : une ligne par station, carburant et
+      snapshot. price_updated_at = heure de mise à jour déclarée par la station (heure de Paris).
+    columns:
+      - name: station_id
+        data_tests: [not_null]
+      - name: fuel_code
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [gazole, e10, sp98, sp95, e85, gplc]
+  - name: stg_fred__brent_daily
+    description: Brent daté (USD/baril, EIA via FRED), une cotation par jour ouvré et par snapshot.
+  - name: stg_ecb__fx_daily
+    description: Taux de référence BCE (dollars pour 1 euro), un fixing par jour ouvré et par snapshot.

@@ -135,7 +135,10 @@ models:
       - name: area_km2
         description: Superficie (km²).
   - name: dim_tcl_lines
-    description: Lignes TCL (mode, couleur officielle, terminus).
+    description: >
+      Lignes TCL (mode, couleur officielle, terminus) et catégorie de service : le réseau
+      régulier est séparé des circuits scolaires Junior Direct, bus relais, navettes
+      d'événements, transport à la demande et lignes interurbaines intégrées.
     columns:
       - name: line_code
         data_tests: [unique, not_null]
@@ -144,6 +147,18 @@ models:
           - accepted_values:
               arguments:
                 values: [Métro, Funiculaire, Tramway, Bus]
+      - name: terminus_a
+        description: Terminus de départ du sens aller (nom nettoyé de sa ponctuation parasite).
+      - name: service_category
+        description: >
+          reguliere, interurbaine, scolaire (Junior Direct), remplacement (bus relais),
+          evenementielle ou a_la_demande. Seul « reguliere » compte comme ligne du réseau
+          commercial urbain.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [reguliere, interurbaine, scolaire, remplacement, evenementielle, a_la_demande]
   - name: dim_tcl_stops
     description: Arrêts TCL rattachés à leur quartier.
     columns:
@@ -237,7 +252,10 @@ models:
   - name: mart_velov_hourly_profile
     description: Part de vélos en station selon l'heure, par temps sec vs pluie.
   - name: mart_disruptions_vs_weather
-    description: Perturbations TCL moyennes selon les précipitations et la température.
+    description: >
+      Perturbations TCL moyennes selon les précipitations et la température. Une source par
+      heure (officielle Grand Lyon, sinon secours GTFS-RT bus-tracker), comptée dans
+      n_hours_grandlyon et n_hours_bus_tracker.
   - name: mart_nightlife_by_zone
     description: Bars, clubs, événements, arrêts TCL et stations Vélo'v par quartier.
     columns:
@@ -281,3 +299,179 @@ models:
       au même jour de la semaine et à la même heure sur les jours ordinaires voisins (±4 semaines).
   - name: mart_air_quality_vs_weather
     description: Qualité de l'air selon le vent et la pluie, en écart à la moyenne de la même heure de la journée.
+
+  # ── Énergie à Lyon (live, faits, analyses) ───────────────────────────────
+  - name: live_power_mix
+    description: >
+      Mix électrique actuel d'Auvergne-Rhône-Alpes : dernier quart d'heure mesuré par RTE,
+      parts bas carbone et renouvelable, CO2 national officiel et CO2 régional estimé.
+    config: { contract: { enforced: true } }
+    columns:
+      - { name: measured_at, data_type: "timestamp with time zone", data_tests: [unique, not_null] }
+      - { name: consumption_mw, data_type: numeric }
+      - { name: production_mw, data_type: numeric }
+      - { name: nuclear_mw, data_type: numeric }
+      - { name: hydro_mw, data_type: numeric }
+      - { name: solar_mw, data_type: numeric }
+      - { name: wind_mw, data_type: numeric }
+      - { name: thermal_mw, data_type: numeric }
+      - { name: bioenergy_mw, data_type: numeric }
+      - { name: pumping_mw, data_type: numeric }
+      - { name: battery_mw, data_type: numeric }
+      - name: exchanges_mw
+        data_type: numeric
+        description: Solde des échanges physiques (négatif = la région exporte).
+      - name: low_carbon_share
+        data_type: numeric
+        description: Nucléaire + renouvelables, en part de la production régionale.
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 1 }
+      - { name: renewable_share, data_type: numeric }
+      - { name: balance_gap_mw, data_type: numeric }
+      - { name: national_co2_g_per_kwh, data_type: numeric, description: "Taux de CO2 officiel de la production française (RTE)." }
+      - name: estimated_co2_g_per_kwh
+        data_type: numeric
+        description: Estimation régionale (facteur combustible national × thermique et bioénergies régionaux).
+      - { name: data_age_minutes, data_type: numeric }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
+  - name: live_fuel_prices
+    description: >
+      Prix actuels de chaque station de la Métropole, avec l'heure de mise à jour déclarée par
+      la station ; un prix de plus de 7 jours est périmé et exclu du classement.
+    config: { contract: { enforced: true } }
+    columns:
+      - name: station_fuel_key
+        data_type: text
+        data_tests: [unique, not_null]
+      - { name: station_id, data_type: text }
+      - { name: city, data_type: text }
+      - { name: postal_code, data_type: text }
+      - { name: address, data_type: text }
+      - { name: latitude, data_type: double precision }
+      - { name: longitude, data_type: double precision }
+      - { name: fuel_code, data_type: text }
+      - { name: fuel_label, data_type: text }
+      - { name: fuel_order, data_type: integer }
+      - { name: price_eur_l, data_type: numeric }
+      - { name: price_updated_at, data_type: "timestamp with time zone" }
+      - { name: price_age_hours, data_type: numeric }
+      - { name: is_stale, data_type: boolean }
+      - { name: price_rank, data_type: bigint, description: "1 = station la moins chère (prix à jour uniquement)." }
+      - { name: refreshed_at, data_type: "timestamp with time zone" }
+  - name: fct_power_mix_regional
+    description: Mix électrique d'Auvergne-Rhône-Alpes quart d'heure par quart d'heure (RTE éCO2mix), historique complet.
+    columns:
+      - name: measured_at
+        data_tests: [unique, not_null]
+      - name: consumption_mw
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: { min_value: 1000, max_value: 20000 }
+      - name: nuclear_mw
+        description: Bugey, Saint-Alban, Cruas, Tricastin (≈ 13,4 GW installés).
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 15000 }
+      - name: low_carbon_share
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 1 }
+      - name: estimated_co2_g_per_kwh
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 500 }
+  - name: fct_fuel_price_observations
+    description: >
+      Chaque prix affiché par une station de la Métropole, une fois par heure de mise à jour
+      déclarée (première et dernière observation par la collecte), historique complet.
+    columns:
+      - name: observation_key
+        description: Station + carburant + heure de mise à jour (unicité du prix observé).
+        data_tests: [unique, not_null]
+      - name: price_eur_l
+        data_tests: [not_null]
+      - name: fuel_code
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [gazole, e10, sp98, sp95, e85, gplc]
+  - name: fct_fuel_prices_daily
+    description: >
+      Prix à la pompe dans la Métropole par jour et carburant (médiane, min, max, nombre de
+      stations), prix en vigueur à la fin de chaque journée, prix périmés exclus.
+    columns:
+      - name: daily_key
+        data_tests: [unique, not_null]
+      - name: median_eur_l
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: { min_value: 0.3, max_value: 3.5 }
+  - name: fct_brent_daily
+    description: Brent daté par jour ouvré, en USD/baril et en €/L (taux BCE du jour ou précédent).
+    columns:
+      - name: price_date
+        data_tests: [unique, not_null]
+      - name: usd_per_bbl
+        description: >
+          Borne basse à 5 USD : le Brent daté est tombé à 9,12 USD le 21 avril 2020, une vraie
+          cotation qu'une borne à 10 signalerait à tort.
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: { min_value: 5, max_value: 250 }
+      - name: eur_per_litre
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0.01, max_value: 2 }
+  - name: fct_fx_rates_daily
+    description: Taux de référence BCE EUR/USD par jour ouvré (dollars pour 1 euro).
+    columns:
+      - name: rate_date
+        data_tests: [unique, not_null]
+      - name: usd_per_eur
+        description: Plus bas historique ≈ 0,83 (2000), plus haut ≈ 1,60 (2008).
+        data_tests:
+          - not_null
+          - value_between:
+              arguments: { min_value: 0.5, max_value: 2 }
+  - name: mart_power_mix_daily
+    description: Mix électrique régional par jour (MWh par filière, parts bas carbone et renouvelable, CO2 estimé).
+    columns:
+      - name: day
+        data_tests: [unique, not_null]
+      - name: low_carbon_share
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 1 }
+  - name: mart_power_low_carbon_by_hour
+    description: Profil horaire du mix régional sur 30 jours (parts bas carbone et renouvelable, solaire, CO2 estimé).
+    columns:
+      - name: hour_of_day
+        data_tests:
+          - unique
+          - not_null
+          - value_between:
+              arguments: { min_value: 0, max_value: 23 }
+  - name: mart_fuel_vs_brent_daily
+    description: >
+      Prix médian à la pompe à Lyon face au Brent en €/L, par jour et carburant pétrolier :
+      écart (taxes, raffinage, distribution, marges) et part du brut dans le prix.
+    columns:
+      - name: crude_share
+        data_tests:
+          - value_between:
+              arguments: { min_value: 0, max_value: 1 }
+  - name: mart_fuel_passthrough
+    description: >
+      Transmission des variations hebdomadaires du Brent aux prix à la pompe (décalage de 0 à
+      3 semaines) : corrélation, pente, et asymétrie hausse/baisse (« rockets and feathers »).
+    columns:
+      - name: passthrough_key
+        data_tests: [unique, not_null]
+      - name: correlation
+        data_tests:
+          - value_between:
+              arguments: { min_value: -1, max_value: 1 }

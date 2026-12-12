@@ -5,6 +5,11 @@ import styles from "./board.module.css";
 
 export type BoardState = { tone: "ok" | "late" | "off"; label: string };
 
+/** En-têtes de colonnes (français par défaut ; la page /en les traduit). */
+export type BoardHeads = { time: string; label: string; detail: string; state: string };
+
+const FR_HEADS: BoardHeads = { time: "Relevé", label: "Donnée", detail: "Détail", state: "État" };
+
 export type BoardRow = {
   key: string;
   /** heure du relevé (colonne « Relevé ») */
@@ -28,11 +33,13 @@ export function Board({
   caption,
   showTime = true,
   valueHead = "Valeur",
+  heads = FR_HEADS,
 }: {
   rows: BoardRow[];
   caption: string;
   showTime?: boolean;
   valueHead?: string;
+  heads?: BoardHeads;
 }) {
   // Pas de colonne vide : « État » n'apparaît que si une ligne en a un
   const showState = rows.some((r) => r.state);
@@ -41,11 +48,11 @@ export function Board({
       <caption className="visually-hidden">{caption}</caption>
       <thead>
         <tr>
-          {showTime && <th scope="col">Relevé</th>}
-          <th scope="col">Donnée</th>
+          {showTime && <th scope="col">{heads.time}</th>}
+          <th scope="col">{heads.label}</th>
           <th scope="col">{valueHead}</th>
-          <th scope="col">Détail</th>
-          {showState && <th scope="col">État</th>}
+          <th scope="col">{heads.detail}</th>
+          {showState && <th scope="col">{heads.state}</th>}
         </tr>
       </thead>
       <tbody>

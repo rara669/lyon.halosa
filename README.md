@@ -1,14 +1,39 @@
 # Lyon Data
 
 **A self-hosted data platform for the city of Lyon.** Public transport (TCL), Vélo'v bike
-share, weather, air quality and nightlife are collected continuously from open data,
-historised, tested, and published on [lyon-halosta.fr](https://lyon-halosta.fr): live, as
-history, as cross-source analyses and as a browsable catalogue.
+share, weather, air quality, nightlife and energy (the regional power mix, Lyon pump prices
+against Brent crude) are collected continuously from open data, historised, tested, and
+published on
+[lyon-dashboard.halosta.fr](https://lyon-dashboard.halosta.fr): live, as history, as
+cross-source analyses and as a browsable catalogue.
+
+## In 60 seconds
+
+| | |
+|---|---|
+| **What** | A system I built and run on my own: it collects the city of Lyon's public data every few minutes (buses and trams, bike share, weather, air quality, the regional power mix and fuel prices), checks it with 126 automatic data tests on every hourly run, stores it with its full history and turns it into live dashboards, analyses and a free public API. |
+| **Why** | To show, on real data that changes every minute, the whole job of a data engineer: getting data in, cleaning it, proving it is right, keeping it running, and presenting it so anyone can use it. |
+| **How it runs** | One rented Linux server (VPS) with Docker Compose. Dagster (Python) collects the data on schedules from every 2 minutes to daily, PostgreSQL stores it, dbt (SQL) refines and tests it, and a Next.js website reads it. Every change goes through automated tests (GitHub Actions) before it is deployed. Monitoring sends an alert when something breaks, and nightly backups are restored automatically to prove they work. |
+| **Read more** | [Live site](https://lyon-dashboard.halosta.fr) (in French) · [English two-minute overview](https://lyon-dashboard.halosta.fr/en) · [Pipeline health](https://lyon-dashboard.halosta.fr/sante) · screenshots: [live page](docs/screenshot-live.png), [transport network](docs/screenshot-tcl.png) |
 
 > A data-engineering portfolio project, fully self-hosted on a single VPS
-> (Docker Compose, about 500 MB of RAM at rest).
+> (Docker Compose, about 1.1 GB of RAM at rest, measured with `docker stats`; Dagster is most
+> of it, and the `mem_limit` values cap the stack at about 1.8 GB for a 2 GB VPS).
 
 ![The live page: a departure board of the city's data, each row stamped with its reading time](docs/screenshot-live.png)
+
+## Skills demonstrated
+
+| Skill | Where to look in this repository |
+|---|---|
+| **Python** | Dagster assets per source in [`pipelines/lyon_pipelines/assets/`](pipelines/lyon_pipelines/assets/) (e.g. [`velov.py`](pipelines/lyon_pipelines/assets/velov.py), [`tcl_realtime.py`](pipelines/lyon_pipelines/assets/tcl_realtime.py)); GTFS timetable loader [`gtfs.py`](pipelines/lyon_pipelines/gtfs.py); HTTP client with retries [`resources/http.py`](pipelines/lyon_pipelines/resources/http.py); unit tests in [`pipelines/tests/`](pipelines/tests/) |
+| **SQL** | dbt models in [`pipelines/dbt/models/`](pipelines/dbt/models/): window functions in [`mart_velov_forecast_accuracy.sql`](pipelines/dbt/models/marts/analyses/mart_velov_forecast_accuracy.sql), calendar logic in [`macros/gtfs_services.sql`](pipelines/dbt/macros/gtfs_services.sql), PostGIS spatial joins in [`dimensions/`](pipelines/dbt/models/marts/dimensions/) |
+| **Data pipelines & orchestration** | Jobs, schedules and sensors in [`definitions.py`](pipelines/lyon_pipelines/definitions.py); dbt run from Dagster with daily partitions in [`assets/dbt.py`](pipelines/lyon_pipelines/assets/dbt.py); see [Orchestration](#orchestration) |
+| **Data modelling** | Medallion layers: raw JSONB (bronze) → [`staging/`](pipelines/dbt/models/staging/) (silver) → [`marts/`](pipelines/dbt/models/marts/) `live`, `dimensions`, `facts`, `analyses` (gold); incremental fact tables in [`marts/facts/`](pipelines/dbt/models/marts/facts/) |
+| **Data quality & testing** | 126 dbt data tests (see [Test suite](#test-suite)): generic tests declared in [`_staging.yml`](pipelines/dbt/models/staging/_staging.yml), [`_marts.yml`](pipelines/dbt/models/marts/_marts.yml) and [`_seeds.yml`](pipelines/dbt/seeds/_seeds.yml), plus enforced contracts and singular tests in [`pipelines/dbt/tests/`](pipelines/dbt/tests/) (e.g. the cross-source [`assert_tcl_rt_delay_matches_gtfs.sql`](pipelines/dbt/tests/assert_tcl_rt_delay_matches_gtfs.sql)); freshness checks generated from dbt in [`checks.py`](pipelines/lyon_pipelines/checks.py); Python unit tests in [`pipelines/tests/`](pipelines/tests/); end-to-end tests in [`apps/web/e2e/`](apps/web/e2e/) |
+| **Dashboards & visualisation** | Next.js pages in [`apps/web/src/app/`](apps/web/src/app/); hand-built accessible SVG charts in [`components/charts/`](apps/web/src/components/charts/); live board in [`components/live/`](apps/web/src/components/live/); maps in [`components/map/`](apps/web/src/components/map/) |
+| **Docker, Linux & CI/CD** | [`infra/docker-compose.yml`](infra/docker-compose.yml), [`infra/Caddyfile`](infra/Caddyfile) (automatic HTTPS); CI and SSH deployment in [`.github/workflows/ci.yml`](.github/workflows/ci.yml); see [Production](#production) |
+| **Monitoring & reliability** | Alerts on state change in [`alerts.py`](pipelines/lyon_pipelines/alerts.py); restore-tested backups in [`assets/backup.py`](pipelines/lyon_pipelines/assets/backup.py); run and test history exported by [`assets/ops.py`](pipelines/lyon_pipelines/assets/ops.py) and shown on the [health page](https://lyon-dashboard.halosta.fr/sante) |
 
 ## Contents
 
@@ -19,8 +44,10 @@ history, as cross-source analyses and as a browsable catalogue.
 - [Orchestration](#orchestration)
 - [Repository layout](#repository-layout)
 - [Running locally](#running-locally)
+- [Test suite](#test-suite)
 - [Backups and restore](#backups-and-restore)
 - [Production](#production)
+- [Energy in Lyon module](#energy-in-lyon-module)
 - [Roadmap](#roadmap)
 
 ## Architecture
@@ -32,6 +59,8 @@ flowchart LR
         OM["Open-Meteo<br/>weather · air quality"]
         BT["bus-tracker.fr<br/>GTFS-RT"]
         OSM["OpenStreetMap · OpenAgenda"]
+        EN["ODRE · data.economie.gouv.fr<br/>RTE éCO2mix · pump prices"]
+        MK["FRED · ECB<br/>Brent · USD/EUR"]
     end
 
     subgraph Orchestration["Dagster"]
@@ -53,14 +82,14 @@ flowchart LR
     OPS --> WEB
 ```
 
-Caddy terminates HTTPS in production: `lyon-halosta.fr` serves the website and
-`dagster.lyon-halosta.fr` serves the Dagster UI behind a password.
+Caddy terminates HTTPS in production: `lyon-dashboard.halosta.fr` serves the website and
+`dagster.lyon-dashboard.halosta.fr` serves the Dagster UI behind a password.
 
 | Layer | Tool | Role |
 |---|---|---|
 | Ingestion & orchestration | **Dagster** 1.13 (Python 3.13) | assets, schedules, lineage, observability |
 | Storage | **PostgreSQL 17 + PostGIS** | bronze / silver / gold medallion, spatial joins |
-| Transformation | **dbt** 1.11 | versioned SQL, incremental models, about 70 data-quality tests, documentation |
+| Transformation | **dbt** 1.11 | 91 versioned SQL models, incremental facts, 126 data tests, contracts, documentation |
 | Presentation | **Next.js 16** (React 19, CSS Modules, Leaflet) | auto-refreshing live view, TCL network, accessible SVG charts |
 | Infrastructure | **Docker Compose + Caddy** | one VPS, automatic HTTPS, GitHub Actions CI/CD |
 
@@ -79,6 +108,12 @@ Caddy terminates HTTPS in production: `lyon-halosta.fr` serves the website and
 | Districts and municipalities | data.grandlyon.com (WFS) | daily | open |
 | Bars, pubs, nightclubs | OpenStreetMap (Overpass, 3 mirrors) | daily | open (ODbL) |
 | Events | OpenAgenda | daily | free API key |
+| Regional power mix and national CO₂ rate (RTE éCO2mix) | ODRE (Opendatasoft) | 15 min | open (Licence Ouverte v2.0) |
+| Pump prices of every station in the Métropole | data.economie.gouv.fr (instant feed v2) | 30 min | open (Licence Ouverte v2.0) |
+| Brent crude, USD per barrel (EIA) | FRED | daily | public domain (EIA), FRED terms |
+| USD/EUR reference rate | ECB Data Portal (SDMX) | daily | open, source cited |
+
+In total, 28 raw tables are declared as dbt sources, each with its own freshness threshold.
 
 ## The website
 
@@ -89,6 +124,8 @@ stamped with the time it was collected, so a visitor sees at a glance that the d
 |---|---|
 | `/` | Lyon right now: weather, Vélo'v, TCL punctuality, air quality and dbt test status; live map; disruptions; forecasts |
 | `/tcl` | The TCL network: live status, disruptions grouped by cause, timetables and night service, punctuality by line |
+| `/energie` | Energy in Lyon: the regional power mix live, Lyon pump prices vs Brent, crude-to-pump pass-through |
+| `/en` | The project in English, in two minutes: one track for everyone, one for engineers |
 | `/historique` | History per domain (weather, air, Vélo'v, TCL, events) with period filters |
 | `/analyses` | Cross-source analyses: rain vs. bike use, weather vs. disruptions, the Vélo'v 1-hour forecast backtest, TCL delays by hour, nightlife by district |
 | `/catalogue` | Every table and view, by medallion layer, with columns and descriptions |
@@ -122,7 +159,7 @@ and product principles.
 - **Analyses without gross bias.** The effect of rain on Vélo'v is measured *at equal hour of
   day and day type* (`mart_velov_vs_weather`): it rains more often at night, when nobody
   rides, so a raw comparison would confuse the two.
-- **The full TCL network (`/tcl`).** A map of about 800 lines (canvas rendering, shapes
+- **The full TCL network (`/tcl`).** A map of every line the network publishes, about 800 codes: 159 regular lines (4 metro, 2 funicular, 7 tram, 146 bus) plus school circuits, interurban and works shuttles, each counted apart on the page (canvas rendering, shapes
   simplified by PostGIS: 2.8 MB → 0.5 MB compressed); scheduled service computed from the GTFS
   with the real calendar rules (`calendar` plus `calendar_dates` exceptions, times past 24:00);
   the night network; and measured punctuality: the delay each trip gains between its first
@@ -192,6 +229,12 @@ OpenStreetMap and OpenAgenda for nightlife.
 | `marts_hourly` | hourly at :05 | `dbt build` (models, contracts, tests) and the catalogue |
 | `backup` | 03:30 | `pg_dump`, rotation, S3 copy, restore test |
 | `daily_refresh` | 04:00 | TCL reference data, districts, OSM, OpenAgenda, weather archive, purges, dbt docs |
+| `power_mix_live` | every 15 min (:07, :22, :37, :52) | RTE éCO2mix, regional and national |
+| `fuel_prices_live` | every 30 min (:11, :41) | pump prices in the Métropole |
+| `energy_markets_daily` | 17:00 | Brent and the ECB USD/EUR rate |
+
+13 jobs in total; the energy jobs are offset from the others so that at most 2 runs overlap on
+the VPS.
 
 Sensors: `run_failure_alert`, `run_recovery_alert`, `check_failure_alert` (on by default).
 
@@ -201,9 +244,9 @@ Sensors: `run_failure_alert`, `run_recovery_alert`, `check_failure_alert` (on by
 apps/web/            Next.js site (src/app: pages · src/lib: database access · src/components: board, charts, maps)
 apps/web/e2e/        Playwright end-to-end tests (every page, every API route)
 pipelines/
-  lyon_pipelines/    Dagster assets (meteo, velov, tcl, geo, nightlife, dbt, ops), resources, schedules
+  lyon_pipelines/    Dagster assets (meteo, air, velov, tcl, tcl_realtime, geo, nightlife, energy, dbt, ops, backup, docs), resources, schedules
   dbt/               models/staging, models/marts/{live,dimensions,facts,analyses}, macros, seeds, tests
-  tests/             unit tests and Dagster definitions loading
+  tests/             unit tests (pytest) and Dagster definitions loading
 infra/               docker-compose.yml, Caddyfile, PostgreSQL init
 docs/                screenshots used in this README
 .github/workflows/   CI: site lint and build, ruff + pytest + dbt build, Playwright e2e, deployment
@@ -241,7 +284,7 @@ dagster dev          # regenerates the dbt manifest on start-up
 pytest && ruff check .
 ```
 
-End-to-end tests (against the local stack, or with `BASE_URL=https://lyon-halosta.fr`):
+End-to-end tests (against the local stack, or with `BASE_URL=https://lyon-dashboard.halosta.fr`):
 
 ```bash
 cd apps/web
@@ -251,6 +294,22 @@ npm run test:e2e
 
 To use a Chromium already installed on the machine instead, set
 `PLAYWRIGHT_CHROMIUM_PATH=/usr/bin/chromium`.
+
+## Test suite
+
+Counted on 12 December 2026. The site does not repeat these numbers: the home page, `/en`,
+`/architecture` and [/sante](https://lyon-dashboard.halosta.fr/sante) read the dbt test count
+of the last full run from the database.
+
+| Suite | Count | How to run | Where |
+|---|---|---|---|
+| dbt data tests | 126 (on 91 models and 2 seeds) | `dbt build` (hourly in Dagster, and in CI) | `pipelines/dbt/models/**/_*.yml`, `pipelines/dbt/seeds/_seeds.yml`, `pipelines/dbt/tests/` |
+| Python unit tests | 49 | `cd pipelines && pytest` | `pipelines/tests/` |
+| TypeScript unit tests | 53 | `cd apps/web && npm test` | `apps/web/src/**/*.test.ts` |
+| End-to-end tests (Playwright) | 25, each on desktop and mobile (50 runs) | `cd apps/web && npm run test:e2e` | `apps/web/e2e/` |
+
+To recount the dbt tests:
+`cd pipelines/dbt && dbt ls --resource-type test --quiet --output name | wc -l`.
 
 ## Backups and restore
 
@@ -273,8 +332,8 @@ docker compose start dagster-daemon dagster-webserver web
 
 ### Setting up the VPS
 
-1. DNS: point `lyon-halosta.fr` and `dagster.lyon-halosta.fr` to the VPS.
-2. `infra/.env`: real passwords and the Caddy hash for the Dagster UI
+1. DNS: point `lyon-dashboard.halosta.fr` and `dagster.lyon-dashboard.halosta.fr` to the VPS.
+2. `infra/.env`: `DOMAIN=lyon-dashboard.halosta.fr`, real passwords and the Caddy hash for the Dagster UI
    (`docker run --rm caddy:2-alpine caddy hash-password -p '…'`).
 3. `cd infra && docker compose --profile prod up -d --build`.
 4. Optional: `GRANDLYON_USER` / `GRANDLYON_PASSWORD` (TCL real time) and
@@ -296,12 +355,44 @@ variables → Actions*):
 |---|---|---|
 | variable | `DEPLOY_ENABLED` | `true` |
 | variable | `VPS_APP_DIR` | clone directory on the VPS (default `/opt/lyon`) |
-| variable | `SITE_URL` | default `https://lyon-halosta.fr` |
+| variable | `SITE_URL` | `https://lyon-dashboard.halosta.fr` |
 | secret | `VPS_HOST` / `VPS_USER` | SSH host and user (member of the `docker` group) |
 | secret | `VPS_SSH_KEY` | private key dedicated to deployment (`ssh-keygen -t ed25519`) |
 | secret | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan <VPS_HOST>` (no blind trust) |
 
 Then create the `production` GitHub environment (it can require a manual approval).
+
+### Uptime monitoring
+
+`.github/workflows/uptime.yml` probes the home page and `/api/health` every 30 minutes from
+GitHub's runners (5 attempts, 30 s apart, so a deployment restart does not alert). A failed run
+makes GitHub email the repository owner. Enable it with the repository variable
+`UPTIME_ENABLED=true`; it uses the same `SITE_URL` variable as the deployment.
+
+## Energy in Lyon module
+
+`/energie` answers two Lyon questions with the same bronze → silver → gold chain:
+
+1. **Where does the region's electricity come from right now, and how carbon-intensive is it?**
+   RTE éCO2mix for Auvergne-Rhône-Alpes (Bugey nuclear, Rhône hydro), every 15 minutes.
+2. **What does a fill-up cost in the Métropole, and how much of it is crude oil?**
+   Official pump prices from every Lyon station (every 30 minutes) against daily Brent
+   (EIA via FRED), converted to €/litre with the ECB USD/EUR reference rate.
+
+Engineering points:
+
+- **Five heterogeneous sources** (Opendatasoft JSON, SDMX CSV, FRED CSV), each with pure,
+  fixture-tested parsers (`pipelines/lyon_pipelines/energy.py`, `pipelines/tests/test_energy.py`).
+- **Stale prices are excluded, not averaged in.** Each station publishes its own update time;
+  the live view and today's daily figures drop prices that are too old, so they agree.
+- **Pass-through, honestly.** Weekly changes in Brent €/L vs the Lyon median pump price at
+  0–3 week lags, and rising vs falling slopes ("rockets and feathers"). The page shows
+  "pas encore assez d'historique" until 12 weekly pairs exist rather than a fragile number.
+- **Domain tests.** Plausible price ranges, positive FX, unique station × fuel × update time,
+  and a balance check (production ≈ consumption + exchanges) on the power mix.
+
+Details: [docs/energy-module.md](docs/energy-module.md). API: `/api/energy/power`,
+`/api/energy/fuel` (OpenAPI).
 
 ## Roadmap
 

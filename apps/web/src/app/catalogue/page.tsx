@@ -43,6 +43,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   tcl: "TCL",
   geo: "Territoire",
   vie_nocturne: "Vie nocturne",
+  energie: "Énergie",
   live: "Live",
   referentiels: "Référentiel",
   historique: "Historique",

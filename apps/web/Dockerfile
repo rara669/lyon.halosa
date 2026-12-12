@@ -8,7 +8,11 @@ RUN npm ci
 
 FROM node:24-alpine AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+# URL publique : figée au build dans robots.txt, sitemap.xml, la spec OpenAPI
+# et les métadonnées de partage (vide → https://lyon-dashboard.halosta.fr).
+ARG SITE_URL=""
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    SITE_URL=${SITE_URL}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

@@ -7,19 +7,27 @@ import { PageBody, PageHeader } from "@/components/PageHeader";
 import { fmtBytes, fmtCompact, fmtDate, fmtDateTime, fmtPercent } from "@/lib/format";
 import { listEndpoints } from "@/lib/openapi";
 import { getPlatformStats } from "@/lib/queries";
+import { SITE_URL } from "@/lib/site";
 import styles from "./architecture.module.css";
 
 export const metadata: Metadata = {
   title: "Architecture",
   description:
-    "Comment fonctionne Lyon Data : ingestion Dagster, médaillon PostgreSQL, dbt testé, sauvegardes vérifiées et API publique.",
+    "Comment fonctionne Lyon Data\u00a0: ingestion Dagster, médaillon PostgreSQL, dbt testé, sauvegardes vérifiées et API publique.",
 };
 
 const STAGES = [
   {
     name: "Sources",
     tool: "Open data",
-    items: ["data.grandlyon.com", "bus-tracker.fr (GTFS-RT)", "Open-Meteo · CAMS", "OpenStreetMap · OpenAgenda"],
+    items: [
+      "data.grandlyon.com",
+      "bus-tracker.fr (GTFS-RT)",
+      "Open-Meteo · CAMS",
+      "OpenStreetMap · OpenAgenda",
+      "RTE éCO2mix · prix des carburants",
+      "Brent (EIA via FRED) · BCE",
+    ],
   },
   {
     name: "Ingestion",
@@ -54,11 +62,11 @@ const GUARANTEES = [
   },
   {
     title: "Contrats de données",
-    text: "Les modèles lus par la page d'accueil et l'API ont des colonnes et types figés : un changement incompatible fait échouer dbt en CI, pas le site en production.",
+    text: "Les modèles lus par la page d'accueil et l'API ont des colonnes et types figés\u00a0: un changement incompatible fait échouer dbt en CI, pas le site en production.",
   },
   {
     title: "Sauvegardes prouvées",
-    text: "pg_dump chaque nuit, rotation 7 jours + 4 semaines, copie hors site S3. Un check restaure les tables de faits dans une base jetable et compare les volumes.",
+    text: "pg_dump chaque nuit, rotation 7 jours + 4 dimanches, copie hors site S3. Un check restaure les tables de faits dans une base jetable et compare les volumes.",
   },
   {
     title: "Contrat entre sources",
@@ -66,7 +74,7 @@ const GUARANTEES = [
   },
   {
     title: "Intégration et déploiement continus",
-    text: "Chaque push : lint, tests Python, dbt build sur une base éphémère, build du site et tests de bout en bout (Playwright). Sur master : déploiement sur le VPS et smoke test.",
+    text: "Chaque push\u00a0: lint, tests Python, dbt build sur une base éphémère, build du site et tests de bout en bout (Playwright). Sur master\u00a0: déploiement sur le VPS et smoke test.",
   },
 ];
 
@@ -83,7 +91,7 @@ export default function ArchitecturePage() {
       >
         <p>
           Une plateforme de données complète, auto-hébergée sur un seul VPS (Docker Compose,
-          ~500 Mo de RAM au repos) : de l&apos;appel d&apos;API à la page web, chaque étape est
+          ~1,1&nbsp;Go de RAM au repos, sur un VPS de 2&nbsp;Go)&nbsp;: de l&apos;appel d&apos;API à la page web, chaque étape est
           versionnée, testée et observable.
         </p>
       </PageHeader>
@@ -130,7 +138,7 @@ export default function ArchitecturePage() {
           </h2>
           <div>
             <p className={styles.prose}>
-              Données ouvertes, sans clé. Spécification OpenAPI 3.1 :{" "}
+              Données ouvertes, sans clé. Spécification OpenAPI 3.1&nbsp;:{" "}
               <a href="/api/openapi.json">/api/openapi.json</a>
             </p>
             <ul className={styles.endpoints}>
@@ -157,7 +165,7 @@ export default function ArchitecturePage() {
               ))}
             </ul>
             <pre className={styles.code}>
-              <code>curl -s https://lyon-halosta.fr/api/velov/forecast?station=8011</code>
+              <code>curl -s {SITE_URL}/api/velov/forecast?station=8011</code>
             </pre>
           </div>
         </section>

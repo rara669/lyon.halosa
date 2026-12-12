@@ -5,7 +5,8 @@ import { getVelovForecast } from "@/lib/queries";
 // (?station=8011). Méthode et précision : page /analyses#prevision-velov.
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("station");
-  const station = raw === null ? undefined : Number(raw);
+  // chiffres seulement : Number() accepterait "", " 1 ", "1e20" (hors int4 → 503)
+  const station = raw === null ? undefined : /^\d{1,9}$/.test(raw) ? Number(raw) : NaN;
   if (station !== undefined && !Number.isInteger(station)) {
     return Response.json({ error: "Paramètre station invalide (entier attendu)" }, { status: 400 });
   }

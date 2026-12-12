@@ -1,5 +1,6 @@
 // Spécification OpenAPI de l'API publique : servie brute sur /api/openapi.json
 // et rendue lisible sur la page /architecture#api (une seule source de vérité).
+import { SITE_URL } from "./site";
 
 const error503 = {
   description: "Base de données indisponible",
@@ -20,7 +21,7 @@ export const openApiSpec = {
       "transformées par dbt et servies en lecture seule. Gratuit, sans clé ; merci de ne pas " +
       "interroger plus d'une fois par minute. Licences des sources : voir le pied de page du site.",
   },
-  servers: [{ url: "https://lyon-halosta.fr" }],
+  servers: [{ url: SITE_URL }],
   paths: {
     "/api/live": {
       get: {
@@ -94,6 +95,98 @@ export const openApiSpec = {
         summary: "Réseau TCL",
         description: "Tracés GeoJSON de toutes les lignes, arrêts et parcs relais (~500 Ko gzip).",
         responses: { "200": { description: "Réseau complet" }, "503": error503 },
+      },
+    },
+    "/api/energy/power": {
+      get: {
+        summary: "Mix électrique régional",
+        description:
+          "Auvergne-Rhône-Alpes (RTE éCO2mix temps réel) : dernier quart d'heure mesuré (live : " +
+          "consommation, production par filière, échanges, parts bas carbone et renouvelable, " +
+          "taux de CO2 national RTE et intensité régionale estimée), les quarts d'heure des " +
+          "dernières heures et les 30 derniers jours. live = null tant qu'aucune mesure n'est collectée.",
+        parameters: [
+          {
+            name: "hours",
+            in: "query",
+            required: false,
+            description: "Profondeur de l'historique au quart d'heure, de 1 à 168 heures (48 par défaut).",
+            schema: { type: "integer", minimum: 1, maximum: 168, default: 48 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Mix électrique",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    generated_at: { type: "string", format: "date-time" },
+                    region: { type: "string" },
+                    live: {
+                      type: ["object", "null"],
+                      properties: {
+                        measured_at: { type: "string", format: "date-time" },
+                        consumption_mw: { type: "number" },
+                        production_mw: { type: "number" },
+                        exchanges_mw: { type: ["number", "null"] },
+                        low_carbon_share: { type: ["number", "null"] },
+                        estimated_co2_g_per_kwh: { type: ["number", "null"] },
+                        national_co2_g_per_kwh: { type: ["number", "null"] },
+                      },
+                    },
+                    quarter_hours: { type: "array", items: { type: "object" } },
+                    daily: { type: "array", items: { type: "object" } },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Paramètre hours invalide" },
+          "503": error503,
+        },
+      },
+    },
+    "/api/energy/fuel": {
+      get: {
+        summary: "Carburants à Lyon face au Brent",
+        description:
+          "Prix à la pompe dans la Métropole de Lyon (flux instantané officiel, prix de moins de " +
+          "7 jours) : médiane, min et max par carburant, stations les moins chères avec l'heure " +
+          "de leur dernier prix, comparaison quotidienne au Brent en €/L (EIA, taux BCE) et " +
+          "transmission des variations hebdomadaires du brut à la pompe (décalage 0 à 3 semaines).",
+        parameters: [
+          {
+            name: "fuel",
+            in: "query",
+            required: false,
+            description: "Un seul carburant : gazole, e10, sp98, sp95, e85 ou gplc. Absent : tous.",
+            schema: { type: "string", enum: ["gazole", "e10", "sp98", "sp95", "e85", "gplc"] },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Prix et comparaison au brut",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    generated_at: { type: "string", format: "date-time" },
+                    fuels: { type: "array", items: { type: "object" } },
+                    cheapest: { type: "array", items: { type: "object" } },
+                    brent: { type: ["object", "null"] },
+                    vs_brent_daily: { type: "array", items: { type: "object" } },
+                    passthrough: { type: "array", items: { type: "object" } },
+                  },
+                },
+              },
+            },
+          },
+          "400": { description: "Paramètre fuel invalide" },
+          "503": error503,
+        },
       },
     },
     "/api/health": {

@@ -3,16 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isEnglishPath } from "./SiteFooterText";
 import styles from "./SiteHeader.module.css";
 
 const NAV = [
   { href: "/", label: "Live" },
   { href: "/tcl", label: "TCL" },
+  { href: "/energie", label: "Énergie" },
   { href: "/historique", label: "Historique" },
   { href: "/analyses", label: "Analyses" },
   { href: "/catalogue", label: "Catalogue" },
   { href: "/sante", label: "Santé" },
   { href: "/architecture", label: "Architecture" },
+  { href: "/en", label: "EN", lang: "en", title: "Lyon Data in English, in two minutes" },
 ];
 
 const clockFmt = new Intl.DateTimeFormat("fr-FR", {
@@ -23,7 +26,7 @@ const clockFmt = new Intl.DateTimeFormat("fr-FR", {
 });
 
 /** Horloge de gare, heure de Lyon. Rien avant le montage : pas d'écart d'hydratation. */
-function StationClock() {
+function StationClock({ english }: { english: boolean }) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -33,7 +36,15 @@ function StationClock() {
   }, []);
   const [hh, mm, ss] = now ? clockFmt.format(now).split(":") : ["--", "--", "--"];
   return (
-    <p className={styles.clock} aria-label="Heure à Lyon">
+    // aria-label est ignoré sur un <p> : libellé masqué lu avant l'heure
+    <p className={styles.clock}>
+      {english ? (
+        <span className="visually-hidden" lang="en">
+          Time in Lyon:{" "}
+        </span>
+      ) : (
+        <span className="visually-hidden">Heure à Lyon&nbsp;: </span>
+      )}
       <span className={styles.hhmm}>
         {hh}
         <span className={styles.colon}>:</span>
@@ -49,11 +60,14 @@ function StationClock() {
 export function SiteHeader() {
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  // Sur /en, les textes propres à l'en-tête passent en anglais ; les intitulés
+  // de navigation restent ceux des pages, en français.
+  const english = isEnglishPath(pathname);
 
   return (
     <header className={styles.header}>
-      <a href="#contenu" className={styles.skip}>
-        Aller au contenu
+      <a href="#contenu" className={styles.skip} lang={english ? "en" : undefined}>
+        {english ? "Skip to content" : "Aller au contenu"}
       </a>
       <div className={styles.inner}>
         <Link href="/" className={styles.brand} aria-label="Lyon Data, accueil">
@@ -73,6 +87,9 @@ export function SiteHeader() {
                 <Link
                   href={item.href}
                   className={styles.link}
+                  lang={item.lang}
+                  hrefLang={item.lang}
+                  title={item.title}
                   aria-current={isActive(item.href) ? "page" : undefined}
                 >
                   {item.label}
@@ -81,7 +98,7 @@ export function SiteHeader() {
             ))}
           </ul>
         </nav>
-        <StationClock />
+        <StationClock english={english} />
       </div>
     </header>
   );

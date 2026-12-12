@@ -27,6 +27,10 @@ import styles from "./analyses.module.css";
 export const metadata: Metadata = { title: "Analyses" };
 
 const MIN_HOURS = 12; // en dessous, l'échantillon est trop faible pour conclure
+const MIN_PROFILE_HOURS = 6; // heures de la journée couvertes avant de tracer une « journée type »
+
+/** « point » au singulier sous 2, « points » au-delà (règle française). */
+const points = (v: number) => (Math.abs(v) >= 2 ? "\u00a0points" : "\u00a0point");
 
 export default function AnalysesPage() {
   return (
@@ -142,7 +146,7 @@ async function VelovWeather() {
           {rain && enough ? (
             <>
               Par temps de pluie (≥ 1 mm/h), la part de vélos en station est en moyenne de{" "}
-              <strong>{fmtSigned(rain.docked_share_delta_pts, 1, " point")}</strong> par rapport
+              <strong>{fmtSigned(rain.docked_share_delta_pts, 1, points(rain.docked_share_delta_pts))}</strong> par rapport
               au temps sec, sur {fmtNumber(rain.n_hours)} heures pluvieuses observées.
             </>
           ) : (
@@ -174,53 +178,72 @@ async function VelovWeather() {
           )}
         </Card>
         <Card title="Journée type" subtitle="Part de vélos en station selon l'heure">
-          {profileRows.length > 0 ? (
-            <LineChart
-              caption="Part de vélos en station selon l'heure, temps sec et pluie"
-              data={profileRows}
-              x="hour_of_day"
-              series={[
-                { key: "sec", label: "Temps sec", color: "var(--series-1)" },
-                { key: "pluie", label: "Pluie", color: "var(--series-2)" },
-              ]}
-              xFormat="hourOfDay"
-              yFormat="percent"
-              height={220}
-            />
-          ) : (
-            <EmptyState>Le profil apparaîtra après quelques heures de collecte.</EmptyState>
-          )}
+          <LineChart
+            caption="Part de vélos en station selon l'heure, temps sec et pluie"
+            data={profileRows}
+            x="hour_of_day"
+            series={[
+              { key: "sec", label: "Temps sec", color: "var(--series-1)" },
+              { key: "pluie", label: "Pluie", color: "var(--series-2)" },
+            ]}
+            xFormat="hourOfDay"
+            yFormat="percent"
+            height={220}
+            minPoints={MIN_PROFILE_HOURS}
+            emptyText={
+              <>
+                Le profil apparaîtra quand au moins {MIN_PROFILE_HOURS} heures de la journée auront
+                été observées ({fmtNumber(profileRows.length)} pour l&apos;instant).
+              </>
+            }
+          />
         </Card>
       </Grid>
     </>
   );
 }
 
+/** Source des alertes, heure par heure : officielle si elle a des relevés, sinon le secours. */
+function disruptionSource(rows: DisruptionWeather[]): string {
+  const official = rows.reduce((s, r) => s + r.n_hours_grandlyon, 0);
+  const fallback = rows.reduce((s, r) => s + r.n_hours_bus_tracker, 0);
+  if (official && fallback) {
+    return `alertes officielles data.grandlyon.com (${fmtNumber(official)} h), sinon flux GTFS-RT bus-tracker.fr (${fmtNumber(fallback)} h)`;
+  }
+  return official ? "alertes officielles data.grandlyon.com" : "alertes du flux GTFS-RT bus-tracker.fr";
+}
+
 async function TclWeather() {
   const rows = await getDisruptionsVsWeather();
   if (!rows) return <Unavailable />;
-  if (rows.length === 0) {
+  const precip = rows.filter((r) => r.dimension === "précipitations");
+  const temp = rows.filter((r) => r.dimension === "température");
+  // chaque heure couverte apparaît une fois par dimension : on compte sur les précipitations
+  const hours = precip.reduce((s, r) => s + r.n_hours, 0);
+  if (hours < MIN_HOURS) {
     return (
       <EmptyState>
-        L&apos;analyse est prête (<code>mart_disruptions_vs_weather</code>) et attend les données
-        TCL temps réel : elles arrivent dès que les identifiants data.grandlyon.com sont configurés.
+        Historique encore trop court ({fmtNumber(hours)} h de relevés croisés avec la météo, il
+        en faut {MIN_HOURS}) : l&apos;analyse apparaîtra d&apos;elle-même. Les alertes sont
+        relevées toutes les 2 minutes, heure par heure depuis la source officielle
+        data.grandlyon.com quand elle répond, sinon depuis le flux public GTFS-RT
+        bus-tracker.fr.
       </EmptyState>
     );
   }
-  const precip = rows.filter((r) => r.dimension === "précipitations");
-  const temp = rows.filter((r) => r.dimension === "température");
+  const source = disruptionSource(precip);
   const order = ["sec", "bruine", "pluie", "< 0 °C", "0–10 °C", "10–20 °C", "20–30 °C", "≥ 30 °C"];
   const sort = (a: { bucket: string }, b: { bucket: string }) =>
     order.indexOf(a.bucket) - order.indexOf(b.bucket);
   const toRows = (list: DisruptionWeather[]) =>
     [...list].sort(sort).map((r) => ({
-      label: `${r.bucket} (${fmtNumber(r.n_hours)} h)`,
+      label: `${r.bucket} · ${fmtNumber(r.n_hours)} h`,
       values: { alerts: r.avg_active_alerts },
     }));
 
   return (
     <Grid min={400}>
-      <Card title="Selon la pluie" subtitle="Alertes actives en moyenne, par heure">
+      <Card title="Selon la pluie" subtitle={`Alertes ponctuelles actives en moyenne, par heure · ${source}`}>
         <BarChart
           caption="Alertes TCL actives selon les précipitations"
           rows={toRows(precip)}
@@ -229,7 +252,7 @@ async function TclWeather() {
           comparison
         />
       </Card>
-      <Card title="Selon la température" subtitle="Alertes actives en moyenne, par heure">
+      <Card title="Selon la température" subtitle={`Alertes ponctuelles actives en moyenne, par heure · ${source}`}>
         <BarChart
           caption="Alertes TCL actives selon la température"
           rows={toRows(temp)}
@@ -405,10 +428,15 @@ async function VelovForecast() {
 async function TclDelays() {
   const rows = await getDelayByHour();
   if (!rows) return <Unavailable />;
-  const weekday = rows.filter((r) => r.day_type === "semaine");
-  if (weekday.length === 0) {
-    return <EmptyState>Pas encore de retards observés en semaine.</EmptyState>;
+  // la semaine d'abord ; en attendant d'en avoir, le samedi ou le dimanche observés
+  const dayType = (["semaine", "samedi", "dimanche"] as const).find((d) =>
+    rows.some((r) => r.day_type === d),
+  );
+  if (!dayType) {
+    return <EmptyState>Pas encore de retards observés.</EmptyState>;
   }
+  const weekday = rows.filter((r) => r.day_type === dayType);
+  const dayLabel = dayType === "semaine" ? "en semaine" : `le ${dayType}`;
   // une ligne par heure, une colonne par mode (retard en minutes)
   const modes = [...new Set(weekday.map((r) => r.mode_label))].sort();
   const byHour = new Map<number, Record<string, number>>();
@@ -429,7 +457,7 @@ async function TclDelays() {
 
   return (
     <Card
-      title="Retard moyen en semaine, par heure"
+      title={`Retard moyen ${dayLabel}, par heure`}
       subtitle={`${fmtNumber(total)} courses suivies sur 14 jours (GTFS-RT, tout le réseau)`}
     >
       <p className={styles.prose}>
@@ -438,12 +466,13 @@ async function TclDelays() {
         bien cette définition (accord ≥ 95 % à la minute près).
       </p>
       <LineChart
-        caption="Retard moyen des courses TCL en semaine selon l'heure, par mode"
+        caption={`Retard moyen des courses TCL ${dayLabel} selon l'heure, par mode`}
         data={data}
         x="hour_of_day"
         series={modes.map((m, i) => ({ key: m, label: m, color: colors[i % colors.length] }))}
         xFormat="hourOfDay"
         yFormat="minutes"
+        emptyText={`Une seule heure observée ${dayLabel} pour l'instant : la courbe apparaîtra avec les prochains relevés.`}
       />
       {worst && (
         <p className={styles.finding}>
@@ -472,8 +501,16 @@ async function AirWeather() {
       </EmptyState>
     );
   }
+  // du plus calme au plus venteux, du plus sec au plus pluvieux (l'ordre de la base est arbitraire)
+  const AIR_ORDER = ["calme", "modéré", "venteux", "sec", "bruine", "pluie"];
+  const rank = (bucket: string) => {
+    const i = AIR_ORDER.findIndex((b) => bucket.startsWith(b));
+    return i === -1 ? AIR_ORDER.length : i;
+  };
   const toRows = (list: AirWeatherEffect[]) =>
-    list.map((r) => ({ label: `${r.bucket} (${fmtNumber(r.n_hours)} h)`, values: { aqi: r.aqi_vs_same_hour } }));
+    [...list]
+      .sort((a, b) => rank(a.bucket) - rank(b.bucket))
+      .map((r) => ({ label: `${r.bucket} · ${fmtNumber(r.n_hours)} h`, values: { aqi: r.aqi_vs_same_hour } }));
 
   return (
     <>
@@ -533,7 +570,7 @@ async function AnalysesBoard() {
       label: "Heure la plus difficile, TCL",
       value: `${worst.hour_of_day} h`,
       detail: `${worst.mode_label.toLowerCase()} : ${fmtNumber(worst.avg_delay_s / 60, 1)} min de retard moyen, ${fmtPercent(worst.on_time_share)} à l'heure`,
-      state: { tone: "late", label: "Mesuré" },
+      state: { tone: "ok", label: "Mesuré" },
       href: "/analyses#retards-tcl",
     });
   }

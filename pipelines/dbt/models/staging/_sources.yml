@@ -111,3 +111,32 @@ sources:
         config:
           meta: { category: vie_nocturne }
           freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
+      - name: eco2mix_regional
+        description: >
+          RTE éCO2mix temps réel, Auvergne-Rhône-Alpes (ODRÉ) : consommation, production par
+          filière et échanges, au quart d'heure. Fenêtre glissante toutes les 15 min.
+        config:
+          meta: { category: energie }
+          freshness: { warn_after: { count: 45, period: minute }, error_after: { count: 2, period: hour } }
+      - name: eco2mix_national
+        description: RTE éCO2mix temps réel, France (ODRÉ), dont le taux de CO2 officiel, toutes les 15 min.
+        config:
+          meta: { category: energie }
+          freshness: { warn_after: { count: 45, period: minute }, error_after: { count: 2, period: hour } }
+      - name: fuel_prices_lyon
+        description: >
+          Prix à la pompe des stations de la Métropole de Lyon (flux instantané officiel des prix
+          des carburants, data.economie.gouv.fr), toutes les 30 min.
+        config:
+          meta: { category: energie }
+          freshness: { warn_after: { count: 75, period: minute }, error_after: { count: 3, period: hour } }
+      - name: brent_prices
+        description: Brent daté en USD/baril (EIA, série FRED DCOILBRENTEU), collecté chaque jour.
+        config:
+          meta: { category: energie }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }
+      - name: ecb_fx_rates
+        description: Taux de référence BCE EUR/USD (dollars pour 1 euro), collecté chaque jour.
+        config:
+          meta: { category: energie }
+          freshness: { warn_after: { count: 26, period: hour }, error_after: { count: 50, period: hour } }

@@ -3,6 +3,7 @@
 .bandOnly {
   background: var(--board);
   color: var(--board-ink);
+  --focus-ring: var(--lumignon);
 }
 
 .inner {

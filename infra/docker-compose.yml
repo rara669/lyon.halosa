@@ -4,15 +4,24 @@
 #           → site http://localhost:3000 · Dagster http://localhost:3001
 #   Prod  : docker compose --profile prod up -d --build   (ajoute Caddy + HTTPS)
 #
-# Budget RAM (VPS 2 Go) : les mem_limit ci-dessous totalisent ~1,7 Go.
+# Budget RAM (VPS 2 Go) : les mem_limit ci-dessous totalisent ~1,8 Go.
 # Surveiller avec `docker stats` et passer le VPS à 4 Go si ça coince.
 
 name: lyon
+
+# Journaux Docker plafonnés (json-file sans rotation = disque plein à terme :
+# le daemon Dagster journalise chaque run toutes les 2 min).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 x-dagster: &dagster
   build: ../pipelines
   image: lyon-pipelines:latest
   restart: unless-stopped
+  logging: *logging
   env_file: .env
   environment:
     POSTGRES_HOST: postgres
@@ -27,7 +36,14 @@ services:
     # PostgreSQL 17 + PostGIS (jointures spatiales : bar → quartier, arrêt → quartier…)
     image: postgis/postgis:17-3.5-alpine
     restart: unless-stopped
-    env_file: .env
+    logging: *logging
+    # Seulement ce dont l'image et le script d'init ont besoin (pas les clés S3,
+    # ni les identifiants des API).
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      WEB_DB_PASSWORD: ${WEB_DB_PASSWORD}
     # Réglages "petite machine" : peu de connexions, petits buffers.
     command: >
       postgres
@@ -53,19 +69,32 @@ services:
     command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/home/workspace.yaml"]
     ports:
       - "127.0.0.1:3001:3000"
-    mem_limit: 448m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/server_info', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    # ~345 Mo mesurés au repos : l'UI ne lance aucun run
+    mem_limit: 384m
 
   # Le daemon déclenche les schedules et exécute les runs (sous-processus) :
   # c'est lui qui consomme le plus pendant un `dbt build`.
   dagster-daemon:
     <<: *dagster
     command: ["dagster-daemon", "run", "-w", "/opt/dagster/home/workspace.yaml"]
-    mem_limit: 640m
+    # les runs (dont `dbt build`) s'exécutent dans ce conteneur : pic mesuré à 640 Mo,
+    # tué par l'OOM killer avec 640m. 128 Mo repris au webserver, budget total inchangé.
+    mem_limit: 768m
 
   web:
-    build: ../apps/web
+    build:
+      context: ../apps/web
+      args:
+        SITE_URL: https://${DOMAIN:-lyon-dashboard.halosta.fr}
     image: lyon-web:latest
     restart: unless-stopped
+    logging: *logging
     environment:
       DATABASE_URL: postgres://web_reader:${WEB_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
     depends_on:
@@ -73,13 +102,28 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:3000:3000"
+    # Vivacité du serveur Node (route statique : ne dépend pas de la base ;
+    # la fraîcheur des données est surveillée par /api/health).
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/openapi.json"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     mem_limit: 256m
 
   caddy:
     image: caddy:2-alpine
     profiles: ["prod"]
     restart: unless-stopped
-    env_file: .env
+    logging: *logging
+    # Exposé à Internet : seulement les variables du Caddyfile, aucun mot de
+    # passe de base ni clé d'API. Le hash bcrypt reste littéral (guillemets
+    # simples dans .env, pas de seconde interpolation).
+    environment:
+      DOMAIN: ${DOMAIN}
+      DAGSTER_AUTH_USER: ${DAGSTER_AUTH_USER}
+      DAGSTER_AUTH_HASH: ${DAGSTER_AUTH_HASH}
     ports:
       - "80:80"
       - "443:443"

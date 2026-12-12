@@ -23,12 +23,17 @@ OVERPASS_ENDPOINTS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 OPENAGENDA_API = "https://api.openagenda.com/v2"
+# Délai serveur demandé à Overpass ([timeout:…] de la requête). Le client attend
+# un peu plus : avec le délai HTTP par défaut (60 s), une requête lente mais
+# valide était abandonnée puis relancée 4 fois sur chaque miroir.
+OVERPASS_SERVER_TIMEOUT_S = 90
+OVERPASS_CLIENT_TIMEOUT_S = OVERPASS_SERVER_TIMEOUT_S + 30
 
 
 def overpass_query() -> str:
     south, west, north, east = METROPOLE_BBOX
     return (
-        "[out:json][timeout:90];"
+        f"[out:json][timeout:{OVERPASS_SERVER_TIMEOUT_S}];"
         f'nwr["amenity"~"^(nightclub|bar|pub)$"]({south},{west},{north},{east});'
         "out center tags;"
     )
@@ -47,7 +52,9 @@ def osm_nightlife(
     errors = []
     for endpoint in OVERPASS_ENDPOINTS:
         try:
-            payload = http.request_json("POST", endpoint, data={"data": query})
+            payload = http.request_json(
+                "POST", endpoint, data={"data": query}, timeout_seconds=OVERPASS_CLIENT_TIMEOUT_S
+            )
         except Exception as exc:  # noqa: BLE001 — on essaie le miroir suivant
             errors.append(f"{endpoint}: {exc}")
             context.log.warning(f"Overpass indisponible ({endpoint}), miroir suivant…")

@@ -9,7 +9,7 @@ import { LineChart } from "@/components/charts/LineChart";
 import { LineBadge } from "@/components/LineBadge";
 import { Grid, PageBody, PageHeader, Section } from "@/components/PageHeader";
 import type { SearchParams } from "@/components/RangeFilter";
-import { fmtNumber, fmtPercent } from "@/lib/format";
+import { fmtNumber, fmtPercent, fmtSigned } from "@/lib/format";
 import {
   getAlertsByLine,
   getCurrentAlerts,
@@ -23,6 +23,8 @@ import {
   getTclNetworkSummary,
   type LineFrequency,
   type LinePunctuality,
+  type ServiceCategory,
+  type TclLineOption,
 } from "@/lib/queries";
 import styles from "./tcl.module.css";
 
@@ -34,6 +36,42 @@ const DAY_TYPES = [
   { key: "samedi", label: "Samedi" },
   { key: "dimanche", label: "Dimanche" },
 ] as const;
+
+/** Catégories de service hors réseau régulier (dim_tcl_lines.service_category). */
+const CATEGORY_LABEL: Record<ServiceCategory, { one: string; many: string; group: string }> = {
+  reguliere: { one: "ligne régulière", many: "lignes régulières", group: "Réseau régulier" },
+  interurbaine: {
+    one: "ligne interurbaine",
+    many: "lignes interurbaines",
+    group: "Lignes interurbaines (cars du Rhône, Villefranche, Tarare)",
+  },
+  scolaire: {
+    one: "circuit scolaire Junior Direct",
+    many: "circuits scolaires Junior Direct",
+    group: "Circuits scolaires Junior Direct",
+  },
+  remplacement: {
+    one: "bus relais (travaux)",
+    many: "bus relais (travaux)",
+    group: "Bus relais (travaux)",
+  },
+  evenementielle: {
+    one: "navette d'événement",
+    many: "navettes d'événements",
+    group: "Navettes d'événements",
+  },
+  a_la_demande: {
+    one: "ligne à la demande",
+    many: "lignes à la demande",
+    group: "Transport à la demande",
+  },
+};
+
+/** « Perrache ↔ Vaulx-en-Velin La Soie », sinon le nom long GTFS. */
+function lineDescription(l: TclLineOption): string | null {
+  if (l.terminus_a && l.terminus_b) return `${l.terminus_a} ↔ ${l.terminus_b}`;
+  return l.line_long_name;
+}
 
 const SOURCE_LABEL = {
   grandlyon: "source officielle data.grandlyon.com",
@@ -52,8 +90,8 @@ export default function TclPage({ searchParams }: { searchParams: SearchParams }
         }
       >
         <p>
-          Métro, tram, funiculaire et ~800 lignes de bus : l&apos;état du trafic, l&apos;offre
-          théorique (horaires GTFS) et la ponctualité mesurée en temps réel.
+          Métro, tram, funiculaire et près de 150 lignes de bus régulières : l&apos;état du
+          trafic, l&apos;offre théorique (horaires GTFS) et la ponctualité mesurée en temps réel.
         </p>
       </PageHeader>
       <PageBody>
@@ -136,7 +174,9 @@ async function TclBoard() {
       time: status.refreshed_at,
       label: "Perturbations en cours",
       value: fmtNumber(shortTerm.length),
-      detail: shortTerm.length ? `${nLines} lignes concernées` : "aucune alerte ponctuelle",
+      detail: shortTerm.length
+        ? `${fmtNumber(nLines)} ligne${nLines > 1 ? "s" : ""} concernée${nLines > 1 ? "s" : ""}`
+        : "aucune alerte ponctuelle",
       state:
         shortTerm.length === 0 ? { tone: "ok", label: "Trafic normal" } : { tone: "late", label: "Perturbé" },
       href: "/tcl#trafic",
@@ -149,6 +189,7 @@ async function NetworkSection() {
   const summary = await getTclNetworkSummary();
   if (!summary) return <Unavailable />;
   const byMode = Object.fromEntries(summary.modes.map((m) => [m.mode_label, m.n_lines]));
+  const nOthers = summary.others.reduce((s, o) => s + o.n_lines, 0);
 
   return (
     <Card
@@ -160,15 +201,30 @@ async function NetworkSection() {
         <caption className="visually-hidden">Le réseau TCL en chiffres</caption>
         <tbody>
           <tr>
-            <th scope="row">Lignes</th>
+            <th scope="row">Lignes régulières</th>
             <td className={`${styles.num} ${styles.big}`}>
               {fmtNumber(summary.modes.reduce((s, m) => s + m.n_lines, 0))}
             </td>
             <td className={styles.muted}>
-              {byMode["Métro"] ?? 0} métro · {byMode["Funiculaire"] ?? 0} funiculaire ·{" "}
-              {byMode["Tramway"] ?? 0} tram · {byMode["Bus"] ?? 0} bus
+              métro {fmtNumber(byMode["Métro"] ?? 0)} · funiculaire{" "}
+              {fmtNumber(byMode["Funiculaire"] ?? 0)} · tramway {fmtNumber(byMode["Tramway"] ?? 0)} ·
+              bus {fmtNumber(byMode["Bus"] ?? 0)}
             </td>
           </tr>
+          {nOthers > 0 && (
+            <tr>
+              <th scope="row">Autres services</th>
+              <td className={`${styles.num} ${styles.big}`}>{fmtNumber(nOthers)}</td>
+              <td className={styles.muted}>
+                {summary.others
+                  .map((o) => {
+                    const label = CATEGORY_LABEL[o.service_category];
+                    return `${fmtNumber(o.n_lines)} ${o.n_lines > 1 ? label.many : label.one}`;
+                  })
+                  .join(" · ")}
+              </td>
+            </tr>
+          )}
           <tr>
             <th scope="row">Arrêts</th>
             <td className={`${styles.num} ${styles.big}`}>{fmtNumber(summary.n_stops)}</td>
@@ -294,6 +350,10 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
   const selected =
     lines.find((l) => l.line_code === raw?.toUpperCase()) ?? lines.find((l) => l.line_code === "A") ?? lines[0];
   const schedule = await getLineSchedule(selected.line_code);
+  // une optgroup par catégorie, dans l'ordre de la requête (réseau régulier d'abord)
+  const byCategory = new Map<ServiceCategory, TclLineOption[]>();
+  for (const l of lines) byCategory.set(l.service_category, [...(byCategory.get(l.service_category) ?? []), l]);
+  const groups = [...byCategory.entries()];
   if (!schedule) return <Unavailable />;
 
   // une ligne par heure de service, une colonne par type de jour
@@ -312,11 +372,18 @@ async function ScheduleSection({ searchParams }: { searchParams: SearchParams })
       <form className={styles.picker} action="/tcl#horaires">
         <label htmlFor="ligne">Ligne</label>
         <select id="ligne" name="ligne" defaultValue={selected.line_code}>
-          {lines.map((l) => (
-            <option key={l.line_code} value={l.line_code}>
-              {l.mode_label} {l.line_code}
-              {l.terminus_a ? ` — ${l.terminus_a} ↔ ${l.terminus_b ?? ""}` : ""}
-            </option>
+          {groups.map(([category, options]) => (
+            <optgroup key={category} label={CATEGORY_LABEL[category].group}>
+              {options.map((l) => {
+                const description = lineDescription(l);
+                return (
+                  <option key={l.line_code} value={l.line_code}>
+                    {l.mode_label} {l.line_code}
+                    {description ? ` — ${description}` : ""}
+                  </option>
+                );
+              })}
+            </optgroup>
           ))}
         </select>
         <button type="submit">Afficher les horaires</button>
@@ -477,6 +544,15 @@ async function PunctualitySection() {
   );
 }
 
+/** Signe moins typographique (−) au lieu du trait d'union de Intl fr-FR. */
+const minus = (text: string) => text.replace(/^-/, "−");
+
+/** Retard pris : une évolution, donc toujours signée (+0,4 / −0,6 / 0). */
+function signedMinutes(v: number): string {
+  const text = fmtNumber(v, 1);
+  return text === "0" ? text : fmtSigned(v, 1);
+}
+
 function PunctualityTable({ rows, hasHeadway }: { rows: LinePunctuality[]; hasHeadway: boolean }) {
   return (
     <div className={styles.tableWrap}>
@@ -524,10 +600,10 @@ function PunctualityTable({ rows, hasHeadway }: { rows: LinePunctuality[]; hasHe
                   </span>
                 </td>
                 <td className={styles.num}>
-                  {r.avg_delay_min == null ? "–" : `${fmtNumber(r.avg_delay_min, 1)} min`}
+                  {r.avg_delay_min == null ? "–" : `${minus(fmtNumber(r.avg_delay_min, 1))}\u00a0min`}
                 </td>
                 <td className={styles.num}>
-                  {r.avg_drift_min == null ? "–" : `${fmtNumber(r.avg_drift_min, 1)} min`}
+                  {r.avg_drift_min == null ? "–" : `${signedMinutes(r.avg_drift_min)}\u00a0min`}
                 </td>
                 <td className={styles.num}>{fmtNumber(r.n_courses)}</td>
                 {hasHeadway && (
