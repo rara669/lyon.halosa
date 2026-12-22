@@ -72,7 +72,8 @@ jobs:
   # puis Playwright parcourt chaque page et chaque route d'API.
   e2e:
     name: Bout en bout (dbt → site → Playwright)
-    runs-on: ubuntu-latest
+    # Playwright 1.56 ne sait pas installer ses dépendances sur Ubuntu 26.04 (ubuntu-latest).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgis/postgis:17-3.5-alpine
