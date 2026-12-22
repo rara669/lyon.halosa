@@ -109,6 +109,8 @@ jobs:
         run: |
           pip install -e .
           (cd dbt && dbt build --quiet)
+          # dagster.yaml stocke les runs dans la base `dagster` (créée en prod par infra/postgres/init).
+          psql -h localhost -U lyon -d lyon -v ON_ERROR_STOP=1 -c 'CREATE DATABASE dagster'
           dagster asset materialize -m lyon_pipelines.definitions \
             --select 'ops/dataset_catalog,ops/pipeline_runs,ops/dbt_docs'
       - name: Rôle en lecture seule du site (comme infra/postgres/init)
