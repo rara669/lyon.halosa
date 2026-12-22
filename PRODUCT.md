@@ -14,7 +14,7 @@ Secondary (served, not optimised for): Lyon residents who look up live weather, 
 
 ## Product Purpose
 
-lyon-dashboard.halosta.fr ("Lyon Data") is a self-hosted data platform on the Lyon metropolis: TCL public transport, Vélo'v bike share, weather, air quality, nightlife and energy (regional power mix, pump prices against Brent), collected continuously from open data, historised, tested and exposed as live views, history, cross-source analyses, pipeline health and an architecture page.
+dashboard-lyon.halosta.fr ("Lyon Data") is a self-hosted data platform on the Lyon metropolis: TCL public transport, Vélo'v bike share, weather, air quality, nightlife and energy (regional power mix, pump prices against Brent), collected continuously from open data, historised, tested and exposed as live views, history, cross-source analyses, pipeline health and an architecture page.
 
 Success: a visitor leaving after 30 seconds is convinced **the data is real and alive** — collected right now, fresh to the minute, flowing through a working chain. Everything else (skill, rigour, insight about Lyon) follows from that proof.
 

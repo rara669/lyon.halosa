@@ -1,6 +1,6 @@
 # Energy module ("Énergie à Lyon")
 
-Page: <https://lyon-dashboard.halosta.fr/energie> · API: `/api/energy/power`, `/api/energy/fuel`
+Page: <https://dashboard-lyon.halosta.fr/energie> · API: `/api/energy/power`, `/api/energy/fuel`
 (documented in `/api/openapi.json`).
 
 Two questions, both anchored in Lyon:
@@ -18,8 +18,8 @@ Two questions, both anchored in Lyon:
 | RTE éCO2mix regional, real time | ODRE Opendatasoft `eco2mix-regional-tr`, `exports/json` | every 15 min (`power_mix_live`) | `raw.eco2mix_regional` | Licence Ouverte v2.0 |
 | RTE éCO2mix national, real time (official CO2 rate) | ODRE `eco2mix-national-tr` | every 15 min (`power_mix_live`) | `raw.eco2mix_national` | Licence Ouverte v2.0 |
 | Pump prices, flux instantané v2 | data.economie.gouv.fr `prix-des-carburants-en-france-flux-instantane-v2` | every 30 min (`fuel_prices_live`) | `raw.fuel_prices_lyon` | Licence Ouverte v2.0 |
-| Brent spot, USD/bbl (EIA via FRED) | `fredgraph.csv?id=DCOILBRENTEU` | daily 17:00 (`energy_markets_daily`) | `raw.brent_prices` | EIA data, public domain; FRED terms of use |
-| ECB reference rate USD per EUR | ECB Data Portal SDMX `EXR/D.USD.EUR.SP00.A`, CSV | daily 17:00 (`energy_markets_daily`) | `raw.ecb_fx_rates` | ECB reuse policy (source must be cited) |
+| Brent spot, USD/bbl (EIA via FRED) | `fredgraph.csv?id=DCOILBRENTEU` | 17:00, retries 20:00 and 08:00 (`energy_markets_daily`) | `raw.brent_prices` | EIA data, public domain; FRED terms of use |
+| ECB reference rate USD per EUR | ECB Data Portal SDMX `EXR/D.USD.EUR.SP00.A`, CSV | 17:00, retries 20:00 and 08:00 (`energy_markets_daily`) | `raw.ecb_fx_rates` | ECB reuse policy (source must be cited) |
 
 Every bronze table follows the platform convention: one row per API response,
 `ingested_at`, `source_url`, `payload jsonb`. Raw retention (`assets/ops.py`): 14 days for
@@ -131,4 +131,4 @@ These files were deliberately left untouched:
 - Several pre-existing files still reference `lyon-halosta.fr`: README, `infra/Caddyfile`,
   `infra/.env.example`, the HTTP user agent in `pipelines/lyon_pipelines/resources/http.py`,
   CI `SITE_URL`, `/architecture`, and `PRODUCT.md`. The OpenAPI server entry already uses
-  `https://lyon-dashboard.halosta.fr`.
+  `https://dashboard-lyon.halosta.fr`.

@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SITE_URL: ${{ vars.SITE_URL || 'https://lyon-dashboard.halosta.fr' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://dashboard-lyon.halosta.fr' }}
     steps:
       - name: Page d'accueil et /api/health
         run: |

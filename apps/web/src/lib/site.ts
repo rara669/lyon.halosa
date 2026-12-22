@@ -1,7 +1,7 @@
 // URL publique du site (sans « / » final) : metadataBase, sitemap, robots.txt,
 // spec OpenAPI. Lue au build (les pages et routes qui l'utilisent sont
 // prérendues) : l'image Docker la reçoit en argument de build (infra/).
-export const SITE_URL = (process.env.SITE_URL || "https://lyon-dashboard.halosta.fr").replace(
+export const SITE_URL = (process.env.SITE_URL || "https://dashboard-lyon.halosta.fr").replace(
   /\/+$/,
   "",
 );

@@ -91,7 +91,7 @@ services:
     build:
       context: ../apps/web
       args:
-        SITE_URL: https://${DOMAIN:-lyon-dashboard.halosta.fr}
+        SITE_URL: https://${DOMAIN:-dashboard-lyon.halosta.fr}
     image: lyon-web:latest
     restart: unless-stopped
     logging: *logging

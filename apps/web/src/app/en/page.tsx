@@ -10,7 +10,7 @@ import { ReaderTabs } from "./ReaderTabs";
 import { TimeAgo } from "./TimeAgo";
 import styles from "./en.module.css";
 
-const SITE = "https://lyon-dashboard.halosta.fr";
+const SITE = "https://dashboard-lyon.halosta.fr";
 const GITHUB = "https://github.com/rara669/lyon.halosa";
 const EMAIL = "halosta.rares@gmail.com";
 
@@ -172,7 +172,7 @@ export default function EnglishOverview() {
               </li>
               <li>
                 <span className={styles.contactLabel}>Live site</span>
-                <a href={SITE}>lyon-dashboard.halosta.fr</a>
+                <a href={SITE}>dashboard-lyon.halosta.fr</a>
               </li>
             </ul>
           </div>

@@ -8,7 +8,7 @@ Rythmes de collecte :
   Mix électrique RTE ..... toutes les 15 min (à :07, :22, :37, :52)
   Carburants Lyon ........ toutes les 30 min (à :11 et :41)
   Qualité de l'air ....... toutes les heures (à :02)
-  Brent + taux BCE ....... chaque jour à 17 h (après le fixing BCE de 16 h)
+  Brent + taux BCE ....... à 17 h (après le fixing BCE de 16 h), rattrapage à 20 h et 8 h
   Faits Vélo'v ........... toutes les heures (à :03, partition du jour)
   dbt + catalogue ........ toutes les heures (à :05)
   Sauvegarde ............. chaque nuit à 3 h 30 (+ test de restauration)
@@ -155,7 +155,9 @@ schedules = [
     # décalés des autres collectes (au plus 2 runs simultanés sur le VPS)
     _every(power_mix_job, "7,22,37,52 * * * *"),
     _every(fuel_prices_job, "11,41 * * * *"),
-    _every(energy_markets_job, "0 17 * * *"),
+    # FRED refuse parfois une requête (403) : deux passages de rattrapage, sans effet
+    # sur les données (les jours déjà chargés sont relus, pas dupliqués en gold).
+    _every(energy_markets_job, "0 8,17,20 * * *"),
     velov_facts_schedule,
     _every(marts_job, "5 * * * *"),
     _every(backup_job, "30 3 * * *"),

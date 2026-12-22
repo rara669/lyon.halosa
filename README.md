@@ -4,7 +4,7 @@
 share, weather, air quality, nightlife and energy (the regional power mix, Lyon pump prices
 against Brent crude) are collected continuously from open data, historised, tested, and
 published on
-[lyon-dashboard.halosta.fr](https://lyon-dashboard.halosta.fr): live, as history
+[dashboard-lyon.halosta.fr](https://dashboard-lyon.halosta.fr): live, as history
 and as cross-source analyses.
 
 ## In 60 seconds
@@ -14,7 +14,7 @@ and as cross-source analyses.
 | **What** | A system I built and run on my own: it collects the city of Lyon's public data every few minutes (buses and trams, bike share, weather, air quality, the regional power mix and fuel prices), checks it with 126 automatic data tests on every hourly run, stores it with its full history and turns it into live dashboards, analyses and a free public API. |
 | **Why** | To show, on real data that changes every minute, the whole job of a data engineer: getting data in, cleaning it, proving it is right, keeping it running, and presenting it so anyone can use it. |
 | **How it runs** | One rented Linux server (VPS) with Docker Compose. Dagster (Python) collects the data on schedules from every 2 minutes to daily, PostgreSQL stores it, dbt (SQL) refines and tests it, and a Next.js website reads it. Every change goes through automated tests (GitHub Actions) before it is deployed. Monitoring sends an alert when something breaks, and nightly backups are restored automatically to prove they work. |
-| **Read more** | [Live site](https://lyon-dashboard.halosta.fr) (in French) · [English two-minute overview](https://lyon-dashboard.halosta.fr/en) · [Pipeline health](https://lyon-dashboard.halosta.fr/sante) · screenshots: [live page](docs/screenshot-live.png), [transport network](docs/screenshot-tcl.png) |
+| **Read more** | [Live site](https://dashboard-lyon.halosta.fr) (in French) · [English two-minute overview](https://dashboard-lyon.halosta.fr/en) · [Pipeline health](https://dashboard-lyon.halosta.fr/sante) · screenshots: [live page](docs/screenshot-live.png), [transport network](docs/screenshot-tcl.png) |
 
 > A data-engineering portfolio project, fully self-hosted on a single VPS
 > (Docker Compose, about 1.1 GB of RAM at rest, measured with `docker stats`; Dagster is most
@@ -33,7 +33,7 @@ and as cross-source analyses.
 | **Data quality & testing** | 126 dbt data tests (see [Test suite](#test-suite)): generic tests declared in [`_staging.yml`](pipelines/dbt/models/staging/_staging.yml), [`_marts.yml`](pipelines/dbt/models/marts/_marts.yml) and [`_seeds.yml`](pipelines/dbt/seeds/_seeds.yml), plus enforced contracts and singular tests in [`pipelines/dbt/tests/`](pipelines/dbt/tests/) (e.g. the cross-source [`assert_tcl_rt_delay_matches_gtfs.sql`](pipelines/dbt/tests/assert_tcl_rt_delay_matches_gtfs.sql)); freshness checks generated from dbt in [`checks.py`](pipelines/lyon_pipelines/checks.py); Python unit tests in [`pipelines/tests/`](pipelines/tests/); end-to-end tests in [`apps/web/e2e/`](apps/web/e2e/) |
 | **Dashboards & visualisation** | Next.js pages in [`apps/web/src/app/`](apps/web/src/app/); hand-built accessible SVG charts in [`components/charts/`](apps/web/src/components/charts/); live board in [`components/live/`](apps/web/src/components/live/); maps in [`components/map/`](apps/web/src/components/map/) |
 | **Docker, Linux & CI/CD** | [`infra/docker-compose.yml`](infra/docker-compose.yml), [`infra/Caddyfile`](infra/Caddyfile) (automatic HTTPS); CI and SSH deployment in [`.github/workflows/ci.yml`](.github/workflows/ci.yml); see [Production](#production) |
-| **Monitoring & reliability** | Alerts on state change in [`alerts.py`](pipelines/lyon_pipelines/alerts.py); restore-tested backups in [`assets/backup.py`](pipelines/lyon_pipelines/assets/backup.py); run and test history exported by [`assets/ops.py`](pipelines/lyon_pipelines/assets/ops.py) and shown on the [health page](https://lyon-dashboard.halosta.fr/sante) |
+| **Monitoring & reliability** | Alerts on state change in [`alerts.py`](pipelines/lyon_pipelines/alerts.py); restore-tested backups in [`assets/backup.py`](pipelines/lyon_pipelines/assets/backup.py); run and test history exported by [`assets/ops.py`](pipelines/lyon_pipelines/assets/ops.py) and shown on the [health page](https://dashboard-lyon.halosta.fr/sante) |
 
 ## Contents
 
@@ -82,8 +82,8 @@ flowchart LR
     OPS --> WEB
 ```
 
-Caddy terminates HTTPS in production: `lyon-dashboard.halosta.fr` serves the website and
-`dagster.lyon-dashboard.halosta.fr` serves the Dagster UI behind a password.
+Caddy terminates HTTPS in production: `dashboard-lyon.halosta.fr` serves the website and
+`dagster.dashboard-lyon.halosta.fr` serves the Dagster UI behind a password.
 
 | Layer | Tool | Role |
 |---|---|---|
@@ -187,6 +187,11 @@ and product principles.
 - **Dagster partitions.** Vélo'v facts are partitioned by day (`lyon_dbt_velov_facts`): Dagster
   passes the window to dbt (`--vars`), a backfill replays exactly the requested days, and the
   `delete+insert` strategy guarantees that a backfill beyond raw-data retention erases nothing.
+- **No outage during dbt runs.** By default dbt-postgres swaps an object and drops the old one
+  with `cascade`, taking every dependent view with it. Here views are replaced in place and
+  tables read by views are refilled in one transaction
+  ([`in_place_materializations.sql`](pipelines/dbt/macros/in_place_materializations.sql)); CI
+  checks that a second build drops nothing.
 - **dbt contracts.** Models read by the home page and the API (`live_*`) have fixed columns and
   types (`contract: enforced`): an incompatible change breaks CI, not the site.
 - **Spatial joins.** PostGIS assigns stops, stations, bars and events to their district
@@ -230,7 +235,7 @@ OpenStreetMap and OpenAgenda for nightlife.
 | `daily_refresh` | 04:00 | TCL reference data, districts, OSM, OpenAgenda, weather archive, purges, dbt docs |
 | `power_mix_live` | every 15 min (:07, :22, :37, :52) | RTE éCO2mix, regional and national |
 | `fuel_prices_live` | every 30 min (:11, :41) | pump prices in the Métropole |
-| `energy_markets_daily` | 17:00 | Brent and the ECB USD/EUR rate |
+| `energy_markets_daily` | 17:00, retries at 20:00 and 08:00 | Brent and the ECB USD/EUR rate |
 
 13 jobs in total; the energy jobs are offset from the others so that at most 2 runs overlap on
 the VPS.
@@ -283,7 +288,7 @@ dagster dev          # regenerates the dbt manifest on start-up
 pytest && ruff check .
 ```
 
-End-to-end tests (against the local stack, or with `BASE_URL=https://lyon-dashboard.halosta.fr`):
+End-to-end tests (against the local stack, or with `BASE_URL=https://dashboard-lyon.halosta.fr`):
 
 ```bash
 cd apps/web
@@ -297,7 +302,7 @@ To use a Chromium already installed on the machine instead, set
 ## Test suite
 
 Counted on 12 December 2026. The site does not repeat these numbers: the home page, `/en`,
-`/architecture` and [/sante](https://lyon-dashboard.halosta.fr/sante) read the dbt test count
+`/architecture` and [/sante](https://dashboard-lyon.halosta.fr/sante) read the dbt test count
 of the last full run from the database.
 
 | Suite | Count | How to run | Where |
@@ -331,8 +336,8 @@ docker compose start dagster-daemon dagster-webserver web
 
 ### Setting up the VPS
 
-1. DNS: point `lyon-dashboard.halosta.fr` and `dagster.lyon-dashboard.halosta.fr` to the VPS.
-2. `infra/.env`: `DOMAIN=lyon-dashboard.halosta.fr`, real passwords and the Caddy hash for the Dagster UI
+1. DNS: point `dashboard-lyon.halosta.fr` and `dagster.dashboard-lyon.halosta.fr` to the VPS.
+2. `infra/.env`: `DOMAIN=dashboard-lyon.halosta.fr`, real passwords and the Caddy hash for the Dagster UI
    (`docker run --rm caddy:2-alpine caddy hash-password -p '…'`).
 3. `cd infra && docker compose --profile prod up -d --build`.
 4. Optional: `GRANDLYON_USER` / `GRANDLYON_PASSWORD` (TCL real time) and
@@ -355,7 +360,7 @@ variables → Actions*):
 |---|---|---|
 | variable | `DEPLOY_ENABLED` | `true` |
 | variable | `VPS_APP_DIR` | clone directory on the VPS (default `/var/www/dashboard-lyon.halosta.fr`) |
-| variable | `SITE_URL` | `https://lyon-dashboard.halosta.fr` |
+| variable | `SITE_URL` | `https://dashboard-lyon.halosta.fr` |
 | secret | `VPS_HOST` / `VPS_USER` | SSH host and user (member of the `docker` group) |
 | secret | `VPS_SSH_KEY` | private key dedicated to deployment (`ssh-keygen -t ed25519`) |
 | secret | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan <VPS_HOST>` (no blind trust) |

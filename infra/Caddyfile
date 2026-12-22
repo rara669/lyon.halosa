@@ -1,5 +1,5 @@
 # Caddy obtient et renouvelle automatiquement les certificats HTTPS (Let's Encrypt).
-# Hôtes tirés de DOMAIN (infra/.env), par défaut lyon-dashboard.halosta.fr.
+# Hôtes tirés de DOMAIN (infra/.env), par défaut dashboard-lyon.halosta.fr.
 # Prérequis DNS : <DOMAIN> et dagster.<DOMAIN> → IP du VPS (enregistrements A/AAAA).
 
 # HTTPS seulement : le navigateur ne retente plus jamais en clair (1 an).

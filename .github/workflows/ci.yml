@@ -67,6 +67,22 @@ jobs:
       - name: dbt build sur un PostgreSQL/PostGIS éphémère
         working-directory: pipelines/dbt
         run: dbt build
+      # Le site lit ces vues en permanence : un second build (= le run horaire) doit les
+      # mettre à jour sans jamais les supprimer (macros/in_place_materializations.sql).
+      - name: Un nouveau dbt build ne supprime aucune vue lue par le site
+        working-directory: pipelines/dbt
+        env:
+          PGPASSWORD: ci
+          VIEWS: >-
+            select n.nspname, c.relname, c.oid from pg_class c
+            join pg_namespace n on n.oid = c.relnamespace
+            where c.relkind = 'v' and n.nspname in ('marts', 'staging', 'ops') order by 1, 2
+        run: |
+          psql -h localhost -U lyon -d lyon -v ON_ERROR_STOP=1 -At -c "$VIEWS" > /tmp/before
+          dbt build --quiet
+          psql -h localhost -U lyon -d lyon -v ON_ERROR_STOP=1 -At -c "$VIEWS" > /tmp/after
+          grep -q '^marts|live_' /tmp/before
+          diff /tmp/before /tmp/after
 
   # Bout en bout : base construite par dbt + Dagster, site en mode production,
   # puis Playwright parcourt chaque page et chaque route d'API.
@@ -172,7 +188,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false # ne jamais interrompre un déploiement en cours
     env:
-      SITE_URL: ${{ vars.SITE_URL || 'https://lyon-dashboard.halosta.fr' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://dashboard-lyon.halosta.fr' }}
     steps:
       - name: Clé SSH
         env:
