@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
 
 jobs:
@@ -156,12 +157,12 @@ jobs:
             -e DOMAIN=example.com -e DAGSTER_AUTH_USER=ci -e DAGSTER_AUTH_HASH=ci \
             caddy:2-alpine caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile > /dev/null
 
-  # Déploiement continu : seulement sur master, seulement si tout est vert,
+  # Déploiement : seulement sur un tag de version (v1.2.3), seulement si tout est vert,
   # seulement si activé (variable de dépôt DEPLOY_ENABLED=true + secrets VPS_*).
   deploy:
     name: Déploiement sur le VPS
     needs: [web, pipelines, e2e, infra]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_ENABLED == 'true'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
     concurrency:
@@ -182,15 +183,20 @@ jobs:
         env:
           HOST: ${{ secrets.VPS_HOST }}
           USER: ${{ secrets.VPS_USER }}
-          APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/lyon' }}
+          APP_DIR: ${{ vars.VPS_APP_DIR || '/var/www/dashboard-lyon.halosta.fr' }}
         run: |
-          ssh -i ~/.ssh/id_deploy "$USER@$HOST" bash -s -- "$APP_DIR" "$GITHUB_SHA" <<'REMOTE'
+          ssh -i ~/.ssh/id_deploy "$USER@$HOST" bash -s -- "$APP_DIR" "$GITHUB_REF_NAME" <<'REMOTE'
           set -euo pipefail
           cd "$1"
-          git fetch --quiet origin master
-          git merge --ff-only "$2"          # refuse si le serveur a divergé
+          git fetch --quiet origin master "refs/tags/$2:refs/tags/$2"
+          git merge-base --is-ancestor "$2^{commit}" origin/master \
+            || { echo "Le tag $2 n'est pas sur master : déploiement refusé." >&2; exit 1; }
+          # Sans --force : refuse d'écraser une modification faite sur le serveur.
+          git checkout --quiet --detach "$2"
           cd infra
-          docker compose --profile prod up -d --build --remove-orphans
+          # Seulement les services applicatifs : le proxy (Caddy) n'est pas touché.
+          docker compose up -d --build --wait --wait-timeout 300 \
+            web dagster-webserver dagster-daemon < /dev/null
           docker image prune -f > /dev/null
           REMOTE
       - name: Smoke test de la production

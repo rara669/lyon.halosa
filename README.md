@@ -346,15 +346,16 @@ Memory budget: the `mem_limit` values add up to about 1.8 GB. Watch `docker stat
 
 ### Continuous deployment
 
-The CI `deploy` job runs on `master` once every other job is green. It connects over SSH,
-fast-forwards (`git merge --ff-only`) to the tested commit, restarts the Compose stack and
-checks `/api/health` in production. Configure once in GitHub (*Settings → Secrets and
+The CI `deploy` job runs only on a version tag (`git tag -a v1.2.3 -m "…" && git push origin v1.2.3`)
+whose commit is on `master`, once every other job is green. It connects over SSH, checks out the
+tag, rebuilds the website and Dagster, and checks `/api/health` in production. Caddy is left
+alone: after changing `infra/Caddyfile`, restart it by hand. Configure once in GitHub (*Settings → Secrets and
 variables → Actions*):
 
 | Type | Name | Value |
 |---|---|---|
 | variable | `DEPLOY_ENABLED` | `true` |
-| variable | `VPS_APP_DIR` | clone directory on the VPS (default `/opt/lyon`) |
+| variable | `VPS_APP_DIR` | clone directory on the VPS (default `/var/www/dashboard-lyon.halosta.fr`) |
 | variable | `SITE_URL` | `https://lyon-dashboard.halosta.fr` |
 | secret | `VPS_HOST` / `VPS_USER` | SSH host and user (member of the `docker` group) |
 | secret | `VPS_SSH_KEY` | private key dedicated to deployment (`ssh-keygen -t ed25519`) |
