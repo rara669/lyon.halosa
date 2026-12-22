@@ -54,7 +54,7 @@ const STAGES = [
 const GUARANTEES = [
   {
     title: "Fraîcheur surveillée",
-    text: "Chaque source déclare son délai maximal dans dbt (freshness). Dagster en tire un asset check par table, évalué toutes les 10 minutes, indépendamment des collectes.",
+    text: "Chaque source déclare son délai maximal dans dbt (freshness). Dagster en tire un asset check par table, évalué toutes les 15 minutes, indépendamment des collectes.",
   },
   {
     title: "Alertes sans bruit",
@@ -210,8 +210,8 @@ async function PlatformBoard() {
       label: "Tests dbt au vert",
       value: stats.tests_total ? `${stats.tests_passed}/${stats.tests_total}` : "––",
       detail: stats.last_dbt_run
-        ? `au dernier run complet de dbt, ${fmtDateTime(stats.last_dbt_run)}`
-        : "au dernier run complet de dbt",
+        ? `dernier passage de dbt, ${fmtDateTime(stats.last_dbt_run)}`
+        : "dernier passage de dbt",
       state: allGreen ? { tone: "ok", label: "Tests OK" } : { tone: "late", label: "Tests KO" },
       href: "/sante",
     },

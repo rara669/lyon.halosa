@@ -199,7 +199,7 @@ and product principles.
 - **Reliability: knowing when it breaks.**
   - *Freshness*: thresholds are declared once in dbt (`freshness` in `_sources.yml`); Dagster
     reads them from the manifest and generates one asset check per raw table, evaluated every
-    10 minutes by a checks-only job.
+    15 minutes by a checks-only job.
   - *Alerts*: Dagster sensors notify ntfy and/or Discord **once per state change** (failure,
     then recovery), not every 2 minutes.
   - *Backups*: nightly `pg_dump`, 7-day plus 4-Sunday rotation, off-site copy to S3, and an
@@ -209,7 +209,8 @@ and product principles.
   (`ops.dbt_results`), Dagster exports its runs (`ops.pipeline_runs`), and an asset builds the
   catalogue (`ops.dataset_catalog`) from `information_schema` and the dbt manifest. The site
   displays them (`/sante`).
-- **Frugal by design.** In-process executor, at most 2 concurrent runs, purging of Dagster
+- **Frugal by design.** One shared Dagster code server, UI on demand, daily models kept out of
+  the hourly run, PostgreSQL without JIT or parallel workers (single CPU). In-process executor, at most 2 concurrent runs, purging of Dagster
   runs and dbt artefacts, Next.js `standalone` output, PostgreSQL tuned for a small machine.
 - **Security.** The site connects with a read-only role limited to `marts` and `ops`; no API
   key is stored in the database (source URLs are recorded without the key); the Dagster UI is
@@ -227,17 +228,18 @@ OpenStreetMap and OpenAgenda for nightlife.
 | `velov_live` | every 5 min | Vélo'v snapshot |
 | `weather_live` | every 15 min | weather, plus the export of Dagster runs |
 | `tcl_rt` | every 2 min | bus-tracker GTFS-RT feed (delays, vehicles, alerts) |
-| `freshness_checks` | every 10 min | freshness asset checks for every source (dbt thresholds) |
+| `freshness_checks` | every 15 min | freshness asset checks for every source (dbt thresholds) |
 | `air_quality` | hourly at :02 | air quality |
 | `velov_facts` | hourly at :03 | Vélo'v facts, **today's partition** (and yesterday's at midnight) |
 | `marts_hourly` | hourly at :05 | `dbt build` (models, contracts, tests) and the catalogue |
+| `marts_daily` | 00:10 and 04:35 | `dbt build` of the models tagged `quotidien` (GTFS timetables, reference data, line shapes), whose sources change once a day |
 | `backup` | 03:30 | `pg_dump`, rotation, S3 copy, restore test |
 | `daily_refresh` | 04:00 | TCL reference data, districts, OSM, OpenAgenda, weather archive, purges, dbt docs |
 | `power_mix_live` | every 15 min (:07, :22, :37, :52) | RTE éCO2mix, regional and national |
 | `fuel_prices_live` | every 30 min (:11, :41) | pump prices in the Métropole |
 | `energy_markets_daily` | 17:00, retries at 20:00 and 08:00 | Brent and the ECB USD/EUR rate |
 
-13 jobs in total; the energy jobs are offset from the others so that at most 2 runs overlap on
+14 jobs in total; the energy jobs are offset from the others so that at most 2 runs overlap on
 the VPS.
 
 Sensors: `run_failure_alert`, `run_recovery_alert`, `check_failure_alert` (on by default).
@@ -266,7 +268,9 @@ cp .env.example .env              # change the passwords
 docker compose up -d --build
 ```
 
-- Website: http://localhost:3000 · Dagster: http://localhost:3001
+- Website: http://localhost:3000. The Dagster UI is optional and off by default (it saves memory):
+  `docker compose --profile ui up -d dagster-webserver` → http://localhost:3001
+- New database: `docker compose exec dagster-code dbt build` creates every model once, in order.
 - First run: in Dagster, *Materialize all* (or wait for the schedules) to load reference data
   and build the marts without waiting for the night.
 
@@ -323,13 +327,13 @@ file listing the row counts of key tables at dump time. The `backup` job runs at
 
 ```bash
 cd infra
-docker compose exec dagster-daemon ls -lh /backups               # local backups
-docker compose cp dagster-daemon:/backups/lyon-YYYYMMDD-HHMMSS.dump .
+docker compose exec dagster-code ls -lh /backups               # local backups
+docker compose cp dagster-code:/backups/lyon-YYYYMMDD-HHMMSS.dump .
 # Full restore (overwrites the database!):
-docker compose stop dagster-daemon dagster-webserver web
+docker compose stop dagster-daemon dagster-code web
 docker compose exec -T postgres sh -c 'pg_restore --clean --if-exists --no-owner \
   -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < lyon-YYYYMMDD-HHMMSS.dump
-docker compose start dagster-daemon dagster-webserver web
+docker compose start dagster-code dagster-daemon web
 ```
 
 ## Production
@@ -352,7 +356,7 @@ Memory budget: the `mem_limit` values add up to about 1.8 GB. Watch `docker stat
 
 The CI `deploy` job runs only on a version tag (`git tag -a v1.2.3 -m "…" && git push origin v1.2.3`)
 whose commit is on `master`, once every other job is green. It connects over SSH, checks out the
-tag, rebuilds the website and Dagster, and checks `/api/health` in production. Caddy is left
+tag, rebuilds the website and Dagster, builds every dbt model once, and checks `/api/health` in production. Caddy is left
 alone: after changing `infra/Caddyfile`, restart it by hand. Configure once in GitHub (*Settings → Secrets and
 variables → Actions*):
 

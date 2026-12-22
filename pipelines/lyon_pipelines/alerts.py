@@ -3,7 +3,7 @@
 Deux déclencheurs :
   - run_failure_alert / run_recovery_alert : un job passe en échec (API en panne,
     bug, dbt en erreur…) puis refonctionne — une alerte par changement d'état ;
-  - check_failure_alert : un asset check échoue (source plus fraîche, test dbt,
+  - check_failure_alert : un asset check échoue (source plus fraîche,
     sauvegarde non restaurable…). Il ne réalerte pas tant que le check reste en
     échec, et envoie un message quand il repasse au vert.
 
@@ -107,7 +107,7 @@ def previous_status(instance: dg.DagsterInstance, run: dg.DagsterRun) -> str | N
     name="run_failure_alert",
     monitor_all_code_locations=True,
     default_status=dg.DefaultSensorStatus.RUNNING,
-    minimum_interval_seconds=60,
+    minimum_interval_seconds=120,
     description=(
         "Alerte (ntfy / Discord) quand un job passe en échec — une seule fois tant "
         "qu'il reste en échec."
@@ -134,7 +134,7 @@ def run_failure_alert(context: dg.RunFailureSensorContext):
     run_status=dg.DagsterRunStatus.SUCCESS,
     monitor_all_code_locations=True,
     default_status=dg.DefaultSensorStatus.RUNNING,
-    minimum_interval_seconds=60,
+    minimum_interval_seconds=120,
     description="Prévient quand un job en échec refonctionne.",
 )
 def run_recovery_alert(context: dg.RunStatusSensorContext):
@@ -169,9 +169,9 @@ def check_transitions(
 @dg.sensor(
     name="check_failure_alert",
     default_status=dg.DefaultSensorStatus.RUNNING,
-    minimum_interval_seconds=60,
+    minimum_interval_seconds=120,
     description=(
-        "Alerte quand un asset check passe en échec (fraîcheur, qualité, test dbt, "
+        "Alerte quand un asset check passe en échec (fraîcheur, qualité, "
         "sauvegarde) puis quand il redevient vert."
     ),
 )

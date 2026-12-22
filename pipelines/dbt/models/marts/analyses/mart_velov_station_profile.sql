@@ -3,7 +3,10 @@
   probabilité d'être vide, par type de jour et heure de la journée.
   C'est le "modèle" de la prévision : live_velov_forecast applique la variation
   habituelle entre l'heure actuelle et l'heure suivante à la situation présente.
+  L'index sert à live_velov_forecast, lue à chaque visite : sans lui, PostgreSQL
+  relisait toute la table deux fois par station (5 à 10 s par lecture).
 #}
+{{ config(indexes=[{'columns': ['day_type', 'hour_of_day', 'station_number'], 'unique': True}]) }}
 with hourly as (
     select
         station_number,

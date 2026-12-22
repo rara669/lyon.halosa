@@ -33,7 +33,17 @@ models:
       meteo: { +meta: { category: meteo } }
       air: { +meta: { category: air } }
       velov: { +meta: { category: velov } }
-      tcl: { +meta: { category: tcl } }
+      tcl:
+        +meta: { category: tcl }
+        # tag « quotidien » : modèles tirés de sources chargées une fois par jour (GTFS,
+        # référentiels). Construits par le job marts_daily, pas par le run horaire.
+        gtfs:
+          int_gtfs__active_services: { +tags: quotidien }
+          int_gtfs__rail_trips: { +tags: quotidien }
+          int_gtfs__trip_departures: { +tags: quotidien }
+          int_gtfs__trip_starts: { +tags: quotidien }
+          int_tcl__rail_traces: { +tags: quotidien }
+          stg_gtfs__trips: { +tags: quotidien }
       geo: { +meta: { category: geo } }
       vie_nocturne: { +meta: { category: vie_nocturne } }
       energie: { +meta: { category: energie } }
@@ -45,9 +55,13 @@ models:
         # vues sur le DERNIER snapshot brut : toujours à jour, sans attendre dbt
         +materialized: view
         +meta: { category: live }
-      dimensions: { +meta: { category: referentiels } }
+      dimensions: { +tags: quotidien, +meta: { category: referentiels } }
       facts: { +meta: { category: historique } }
-      analyses: { +meta: { category: analyses } }
+      analyses:
+        +meta: { category: analyses }
+        mart_tcl_line_frequency: { +tags: quotidien }
+        mart_tcl_line_service_span: { +tags: quotidien }
+        mart_nightlife_by_zone: { +tags: quotidien }
     ops:
       +schema: ops
       +materialized: view

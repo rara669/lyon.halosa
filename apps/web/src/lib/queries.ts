@@ -464,28 +464,23 @@ export type DbtResult = {
 };
 
 /**
- * Dernier run dbt COMPLET. Les faits Vélo'v partitionnés ont leur propre petit
- * run horaire (2 modèles) : le dernier run tout court ne représenterait pas
- * l'état du projet. On prend le plus récent des runs d'au moins 80 % de la
- * taille du plus gros run.
+ * Dernier résultat connu de chaque modèle et test. dbt tourne en plusieurs jobs (horaire,
+ * quotidien, faits Vélo'v) : aucun run ne couvre à lui seul tout le projet. Fenêtre de
+ * 26 h avant le dernier run : elle contient toujours un passage du job quotidien.
  */
-function lastFullDbtInvocation(sql: Parameters<Parameters<typeof db>[0]>[0]) {
+function latestDbtResults(sql: Parameters<Parameters<typeof db>[0]>[0]) {
   return sql`
-    with inv as (
-      select invocation_id, count(*) as n, max(run_at) as run_at
-      from ops.dbt_results group by invocation_id
-    )
-    select invocation_id from inv
-    where n >= 0.8 * (select max(n) from inv)
-    order by run_at desc limit 1`;
+    select distinct on (resource_type, name) *
+    from ops.dbt_results
+    where run_at > (select max(run_at) from ops.dbt_results) - interval '26 hours'
+    order by resource_type, name, run_at desc`;
 }
 
 export async function getLastDbtRun() {
   return db(
     (sql) => sql<DbtResult[]>`
       select resource_type, name, model_name, status, failures, execution_time_s, message, run_at
-      from ops.dbt_results
-      where invocation_id = (${lastFullDbtInvocation(sql)})
+      from (${latestDbtResults(sql)}) as r
       order by case when status in ('pass', 'success') then 1 else 0 end,
                resource_type, model_name, name`,
   );
@@ -934,14 +929,13 @@ export async function getPlatformStats() {
         (select count(*) from ops.pipeline_runs where started_at >= now() - interval '7 days') as runs_7d,
         (select count(*) from ops.pipeline_runs
           where started_at >= now() - interval '7 days' and status = 'SUCCESS') as runs_success_7d,
-        (select count(*) from ops.dbt_results r
-          where r.resource_type = 'test'
-            and r.invocation_id = (${lastFullDbtInvocation(sql)})) as tests_total,
-        (select count(*) from ops.dbt_results r
-          where r.resource_type = 'test' and r.status = 'pass'
-            and r.invocation_id = (${lastFullDbtInvocation(sql)})) as tests_passed,
-        (select max(run_at) from ops.dbt_results r
-          where r.invocation_id = (${lastFullDbtInvocation(sql)})) as last_dbt_run`;
+        t.tests_total, t.tests_passed, t.last_dbt_run
+      from (
+        select count(*) filter (where resource_type = 'test') as tests_total,
+               count(*) filter (where resource_type = 'test' and status = 'pass') as tests_passed,
+               max(run_at) as last_dbt_run
+        from (${latestDbtResults(sql)}) as r
+      ) as t`;
     return row;
   });
 }

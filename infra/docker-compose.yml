@@ -1,7 +1,7 @@
 # Lyon Data Platform — stack complète auto-hébergée.
 #
 #   Local : cd infra && cp .env.example .env && docker compose up -d --build
-#           → site http://localhost:3000 · Dagster http://localhost:3001
+#           → site http://localhost:3000 (Dagster : ajouter --profile ui → http://localhost:3001)
 #   Prod  : docker compose --profile prod up -d --build   (ajoute Caddy + HTTPS)
 #
 # Budget RAM (VPS 2 Go) : les mem_limit ci-dessous totalisent ~1,8 Go.
@@ -25,6 +25,7 @@ x-dagster: &dagster
   env_file: .env
   environment:
     POSTGRES_HOST: postgres
+    MALLOC_ARENA_MAX: "2" # moins de mémoire réservée par les processus Python
   volumes:
     - backups:/backups # dumps pg_dump (rotation 7 j + 4 sem.)
   depends_on:
@@ -44,7 +45,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       WEB_DB_PASSWORD: ${WEB_DB_PASSWORD}
-    # Réglages "petite machine" : peu de connexions, petits buffers.
+    # Réglages "petite machine" : peu de connexions, petits buffers. Un seul CPU : ni
+    # compilation JIT ni requêtes parallèles. synchronous_commit=off : moins d'écritures
+    # disque ; un crash peut perdre la dernière seconde de relevés, jamais corrompre la base.
     command: >
       postgres
       -c shared_buffers=128MB
@@ -52,6 +55,9 @@ services:
       -c work_mem=4MB
       -c maintenance_work_mem=64MB
       -c max_connections=40
+      -c jit=off
+      -c max_parallel_workers_per_gather=0
+      -c synchronous_commit=off
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -64,8 +70,31 @@ services:
       retries: 10
     mem_limit: 384m
 
+  # Code des pipelines, chargé une seule fois. Les runs (dont `dbt build`) sont lancés
+  # comme sous-processus de ce conteneur : c'est lui qui consomme le plus.
+  dagster-code:
+    <<: *dagster
+    command: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "4000", "-m", "lyon_pipelines.definitions"]
+    healthcheck:
+      test: ["CMD", "python", "-S", "-c", "import socket; socket.create_connection(('127.0.0.1', 4000), 3)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+      start_interval: 3s
+    # mesuré : serveur 200 Mo + run 215 + dbt 145, et un second run en parallèle 235
+    mem_limit: 960m
+
+  # Interface Dagster, à la demande (~200 Mo) : rien n'en dépend, les collectes tournent sans.
+  #   docker compose --profile ui up -d dagster-webserver   puis   docker compose stop dagster-webserver
   dagster-webserver:
     <<: *dagster
+    profiles: ["ui", "prod"]
+    depends_on: &needs-code
+      postgres:
+        condition: service_healthy
+      dagster-code:
+        condition: service_healthy
     command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/home/workspace.yaml"]
     ports:
       - "127.0.0.1:3001:3000"
@@ -75,17 +104,14 @@ services:
       timeout: 10s
       retries: 3
       start_period: 60s
-    # ~345 Mo mesurés au repos : l'UI ne lance aucun run
-    mem_limit: 384m
+    mem_limit: 256m
 
-  # Le daemon déclenche les schedules et exécute les runs (sous-processus) :
-  # c'est lui qui consomme le plus pendant un `dbt build`.
+  # Le daemon déclenche les schedules et les sensors ; les runs s'exécutent dans dagster-code.
   dagster-daemon:
     <<: *dagster
     command: ["dagster-daemon", "run", "-w", "/opt/dagster/home/workspace.yaml"]
-    # les runs (dont `dbt build`) s'exécutent dans ce conteneur : pic mesuré à 640 Mo,
-    # tué par l'OOM killer avec 640m. 128 Mo repris au webserver, budget total inchangé.
-    mem_limit: 768m
+    depends_on: *needs-code
+    mem_limit: 256m
 
   web:
     build:

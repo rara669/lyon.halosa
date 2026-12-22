@@ -23,10 +23,11 @@ const JOB_LABELS: Record<string, string> = {
   weather_live: "Météo + runs (15 min)",
   tcl_live: "TCL officiel, Grand Lyon (2 min)",
   tcl_rt: "TCL GTFS-RT, bus-tracker (2 min)",
-  freshness_checks: "Contrôles de fraîcheur (10 min)",
+  freshness_checks: "Contrôles de fraîcheur (15 min)",
   air_quality: "Qualité de l'air (1 h)",
   velov_facts: "Faits Vélo'v partitionnés (1 h)",
   marts_hourly: "dbt + catalogue (1 h)",
+  marts_daily: "dbt, horaires et référentiels (2×/jour)",
   daily_refresh: "Référentiels & purge (quotidien)",
   power_mix_live: "Mix électrique régional, RTE (15 min)",
   fuel_prices_live: "Prix des carburants à Lyon (30 min)",
@@ -138,7 +139,7 @@ async function HealthBoard() {
       time: dbt[0]?.run_at,
       label: "Tests de qualité dbt",
       value: tests.length ? `${testsPassed}/${tests.length}` : "––",
-      detail: `${models.length} modèles construits au dernier run complet`,
+      detail: `${models.length} modèles, dernier état connu`,
       state:
         tests.length && testsPassed === tests.length
           ? { tone: "ok", label: "Tests OK" }
@@ -202,7 +203,7 @@ async function Health() {
       <Section
         id="orchestration"
         title="Orchestration et qualité"
-        lede="Runs Dagster planifiés sur 24 h et dernier run complet de dbt (modèles, contrats et tests)."
+        lede="Runs Dagster planifiés sur 24 h et dernier résultat dbt de chaque modèle, contrat et test."
       >
       <Grid min={420}>
         <Card title="Jobs Dagster, dernières 24 h">

@@ -6,7 +6,7 @@ sources:
       Alimentée par les assets Python Dagster (lyon_pipelines/assets).
     # Fraîcheur attendue de chaque table (warn / error) : lue par `dbt source freshness`
     # ET par les asset checks Dagster (lyon_pipelines/checks.py), qui l'évaluent
-    # toutes les 10 min et déclenchent une alerte en cas de retard.
+    # toutes les 15 min et déclenchent une alerte en cas de retard.
     config:
       loaded_at_field: ingested_at
     tables:

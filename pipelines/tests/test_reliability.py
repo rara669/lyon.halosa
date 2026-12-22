@@ -120,5 +120,5 @@ def test_freshness_verdict():
 def test_every_live_source_has_a_freshness_check():
     from lyon_pipelines.checks import freshness_checks
 
-    checked = {next(iter(c.check_keys)).asset_key.path[-1] for c in freshness_checks}
+    checked = {key.asset_key.path[-1] for c in freshness_checks for key in c.check_keys}
     assert {"velov_stations", "weather_forecast", "tcl_rt_trip_updates", "air_quality"} <= checked

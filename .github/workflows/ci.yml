@@ -215,8 +215,16 @@ jobs:
           cd infra
           # Seulement les services applicatifs : le proxy (Caddy) n'est pas touché.
           docker compose up -d --build --wait --wait-timeout 300 \
-            web dagster-webserver dagster-daemon < /dev/null
+            web dagster-code dagster-daemon < /dev/null
+          # L'interface Dagster ne tourne plus en permanence (profil « ui »).
+          docker compose --profile ui stop dagster-webserver < /dev/null
+          # Tous les modèles, une fois et dans l'ordre : les jobs horaire et quotidien
+          # supposent que les tables et vues de l'autre existent déjà.
+          docker compose exec -T dagster-code dbt build --quiet \
+            --exclude-resource-type test --target-path /tmp/dbt-deploy < /dev/null
           docker image prune -f > /dev/null
+          # Cache de build inutilisé depuis une semaine (il grossit à chaque déploiement).
+          docker builder prune -f --filter until=168h > /dev/null
           REMOTE
       - name: Smoke test de la production
         run: |

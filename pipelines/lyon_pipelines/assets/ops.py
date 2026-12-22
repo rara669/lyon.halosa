@@ -4,7 +4,7 @@
   volumétrie, fraîcheur, description dbt) → page /sante et chiffres du site.
 - ops/pipeline_runs   : derniers runs Dagster → page /sante.
 - ops/purge_raw       : rétention des données brutes (le VPS a un petit disque).
-- ops/purge_dagster_runs : purge de l'historique des runs Dagster (> 14 jours).
+- ops/purge_dagster_runs : purge de l'historique des runs Dagster (> 3 jours).
 """
 
 import json
@@ -280,10 +280,11 @@ def purge_raw(context: dg.AssetExecutionContext, postgres: PostgresResource):
     key=["ops", "purge_dagster_runs"],
     group_name="ops",
     kinds={"python"},
-    description="Supprime les runs Dagster de plus de 14 jours et les vieux artefacts dbt.",
+    description="Supprime les runs Dagster de plus de 3 jours et les vieux artefacts dbt.",
 )
 def purge_dagster_runs(context: dg.AssetExecutionContext):
-    cutoff = datetime.now(UTC) - timedelta(days=14)
+    # ~100 Mo de journaux par jour dans la base `dagster` : 3 jours suffisent au diagnostic
+    cutoff = datetime.now(UTC) - timedelta(days=3)
     records = context.instance.get_run_records(
         filters=dg.RunsFilter(created_before=cutoff), limit=2000
     )

@@ -515,7 +515,7 @@ const DECISIONS = [
   {
     title: "Freshness declared once",
     choice:
-      "Thresholds live in dbt (_sources.yml); Dagster reads them from the manifest and generates one asset check per raw table, run every 10 minutes by a checks-only job.",
+      "Thresholds live in dbt (_sources.yml); Dagster reads them from the manifest and generates one asset check per raw table, run every 15 minutes by a checks-only job.",
     tradeoff: "One source of truth for what “late” means. Cost: Dagster depends on the dbt manifest format.",
   },
   {
@@ -550,7 +550,7 @@ const NUMBERS = [
   ["≈ 460", "Vélo'v stations read every 5 minutes"],
   ["100% / 99%", "real-time trips matched to the GTFS timetable / delay agreement to the minute"],
   ["≈ 800", "line shapes on the TCL network map (159 regular lines plus school and interurban services), simplified by PostGIS from 2.8 MB to 0.5 MB compressed"],
-  ["10 min", "between freshness checks on every raw table"],
+  ["15 min", "between freshness checks on every raw table"],
   ["≈ 1.1 GB", "of RAM at rest for the whole stack (Dagster is most of it), on a single 2 GB VPS"],
 ] as const;
 

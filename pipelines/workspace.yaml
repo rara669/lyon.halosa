@@ -1,4 +1,7 @@
+# Un seul serveur de code (service dagster-code), partagé par le daemon et l'UI. Avec
+# `python_module`, chacun lançait le sien, et le daemon le relançait toutes les minutes.
 load_from:
-  - python_module:
-      module_name: lyon_pipelines.definitions
-      working_directory: /opt/dagster/app
+  - grpc_server:
+      host: dagster-code
+      port: 4000
+      location_name: lyon_pipelines.definitions # inchangé : garde l'état des schedules et sensors

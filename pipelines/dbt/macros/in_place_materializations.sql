@@ -13,8 +13,8 @@
     - une table lue par des vues est vidée et remplie dans UNE transaction. `delete`
       et non `truncate` : les lecteurs voient l'ancien contenu jusqu'au commit,
       sans attendre.
-  Si les colonnes changent, ou avec --full-refresh, on revient au comportement par
-  défaut de dbt (y compris pour appliquer un changement d'index sur une table).
+  Si les colonnes ou le nombre d'index changent, ou avec --full-refresh, on revient au
+  comportement par défaut de dbt.
 #}
 
 {# Colonnes d'une relation, dans l'ordre : « nom type », types avec leur précision #}
@@ -35,6 +35,11 @@
     ~ " and d.refobjid = '" ~ relation ~ "'::regclass and r.ev_class <> d.refobjid"
   ) %}
   {{ return(rows.columns[0].values()[0] | int > 0) }}
+{% endmacro %}
+
+{% macro index_count(relation) %}
+  {% set rows = run_query("select count(*) from pg_index where indrelid = '" ~ relation ~ "'::regclass") %}
+  {{ return(rows.columns[0].values()[0] | int) }}
 {% endmacro %}
 
 {% materialization view, adapter='postgres' %}
@@ -74,7 +79,8 @@
 {% materialization table, adapter='postgres' %}
   {%- set existing = load_cached_relation(this) -%}
   {%- if existing is none or not existing.is_table or should_full_refresh()
-        or not has_dependent_views(existing) -%}
+        or not has_dependent_views(existing)
+        or index_count(existing) != config.get('indexes', []) | length -%}
     {{ return(dbt.materialization_table_default()) }}
   {%- endif -%}
 

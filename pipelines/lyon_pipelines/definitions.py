@@ -4,13 +4,14 @@ Rythmes de collecte :
   TCL temps réel ......... toutes les 2 min (bus-tracker, + officiel si identifiants)
   Vélo'v ................. toutes les 5 min
   Météo + runs ........... toutes les 15 min
-  Fraîcheur des sources .. toutes les 10 min (asset checks → alertes)
+  Fraîcheur des sources .. toutes les 15 min (asset checks → alertes)
   Mix électrique RTE ..... toutes les 15 min (à :07, :22, :37, :52)
   Carburants Lyon ........ toutes les 30 min (à :11 et :41)
   Qualité de l'air ....... toutes les heures (à :02)
   Brent + taux BCE ....... à 17 h (après le fixing BCE de 16 h), rattrapage à 20 h et 8 h
   Faits Vélo'v ........... toutes les heures (à :03, partition du jour)
   dbt + catalogue ........ toutes les heures (à :05)
+  dbt, modèles quotidiens  à 0 h 10 et 4 h 35 (GTFS, référentiels, tracés)
   Sauvegarde ............. chaque nuit à 3 h 30 (+ test de restauration)
   Référentiels, archives,
   vie nocturne, purge,
@@ -92,6 +93,10 @@ marts_job = dg.define_asset_job(
     selection=dg.AssetSelection.assets(dbt.lyon_dbt_models)
     | dg.AssetSelection.assets(ops.dataset_catalog),
 )
+# Horaires GTFS, référentiels, tracés : leurs sources ne changent qu'une fois par jour.
+marts_daily_job = dg.define_asset_job(
+    "marts_daily", selection=dg.AssetSelection.assets(dbt.lyon_dbt_daily)
+)
 # Uniquement des checks : évalués même quand une collecte est arrêtée.
 freshness_job = dg.define_asset_job(
     "freshness_checks",
@@ -122,7 +127,7 @@ daily_job = dg.define_asset_job("daily_refresh", selection=daily_selection)
 
 
 # ── Schedules (actifs dès le déploiement) ────────────────────────────────────
-def _every(job, cron: str) -> dg.ScheduleDefinition:
+def _every(job, cron: str | list[str]) -> dg.ScheduleDefinition:
     return dg.ScheduleDefinition(
         job=job, cron_schedule=cron, execution_timezone=TIMEZONE, default_status=RUNNING
     )
@@ -149,7 +154,7 @@ def velov_facts_schedule(context: dg.ScheduleEvaluationContext):
 schedules = [
     _every(tcl_rt_job, "*/2 * * * *"),
     _every(velov_job, "*/5 * * * *"),
-    _every(freshness_job, "*/10 * * * *"),
+    _every(freshness_job, "*/15 * * * *"),
     _every(weather_job, "*/15 * * * *"),
     _every(air_job, "2 * * * *"),
     # décalés des autres collectes (au plus 2 runs simultanés sur le VPS)
@@ -160,6 +165,8 @@ schedules = [
     _every(energy_markets_job, "0 8,17,20 * * *"),
     velov_facts_schedule,
     _every(marts_job, "5 * * * *"),
+    # après minuit (les jours de référence changent), puis après daily_refresh (4 h)
+    _every(marts_daily_job, ["10 0 * * *", "35 4 * * *"]),
     _every(backup_job, "30 3 * * *"),
     _every(daily_job, "0 4 * * *"),
 ]
@@ -182,6 +189,7 @@ defs = dg.Definitions(
         energy_markets_job,
         velov_facts_job,
         marts_job,
+        marts_daily_job,
         freshness_job,
         backup_job,
         daily_job,

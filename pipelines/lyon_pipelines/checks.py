@@ -2,7 +2,7 @@
 
 Fraîcheur — une seule source de vérité : les seuils `freshness` déclarés dans
 dbt (models/staging/_sources.yml). On les lit dans le manifest et on génère un
-check par table brute, évalué toutes les 10 min par le job `freshness_checks`
+check par table brute, évalué toutes les 15 min par le job `freshness_checks`
 (indépendamment des collectes : si une collecte s'arrête, c'est justement là
 qu'il faut vérifier). Retard > warn_after → avertissement ; > error_after → erreur.
 Le sensor `check_failure_alert` transforme ces échecs en alertes.
@@ -59,34 +59,51 @@ def freshness_verdict(
     return True, dg.AssetCheckSeverity.WARN, "à jour"
 
 
-def _freshness_check(table: str, warn: timedelta, error: timedelta, loaded_at: str):
-    @dg.asset_check(
-        asset=dg.AssetKey(["raw", table]),
+def _freshness_checks(rules: dict[str, tuple[timedelta, timedelta, str]]):
+    """Un check par table, mais une seule étape et une seule requête pour tous."""
+    tables = sorted(rules)
+
+    @dg.multi_asset_check(
         name="freshness",
-        description=(
-            f"Dernière donnée reçue il y a moins de {warn} (avertissement) / {error} (erreur). "
-            "Seuils déclarés dans dbt (_sources.yml)."
-        ),
-    )
-    def _check(postgres: PostgresResource) -> dg.AssetCheckResult:
-        row = postgres.fetch_all(
-            sql.SQL("SELECT max({c}), now() - max({c}) FROM {t}").format(
-                c=sql.Identifier(loaded_at), t=sql.Identifier("raw", table)
+        can_subset=True,  # le job d'une collecte n'évalue que le check de sa table
+        specs=[
+            dg.AssetCheckSpec(
+                "freshness",
+                asset=dg.AssetKey(["raw", table]),
+                description=(
+                    f"Dernière donnée reçue il y a moins de {rules[table][0]} (avertissement) / "
+                    f"{rules[table][1]} (erreur). Seuils déclarés dans dbt (_sources.yml)."
+                ),
             )
-        )[0]
-        last, age = row
-        passed, severity, label = freshness_verdict(age, warn, error)
-        return dg.AssetCheckResult(
-            passed=passed,
-            severity=severity,
-            metadata={
-                "state": label,
-                "last_loaded_at": last.isoformat() if last else "–",
-                "age_minutes": round(age.total_seconds() / 60, 1) if age is not None else -1,
-                "warn_after_minutes": warn.total_seconds() / 60,
-                "error_after_minutes": error.total_seconds() / 60,
-            },
+            for table in tables
+        ],
+    )
+    def _check(context: dg.AssetCheckExecutionContext, postgres: PostgresResource):
+        selected = sorted(key.asset_key.path[-1] for key in context.selected_asset_check_keys)
+        query = sql.SQL(" UNION ALL ").join(
+            sql.SQL("SELECT {n}, max({c}), now() - max({c}) FROM {t}").format(
+                n=sql.Literal(table),
+                c=sql.Identifier(rules[table][2]),
+                t=sql.Identifier("raw", table),
+            )
+            for table in selected
         )
+        for table, last, age in postgres.fetch_all(query):
+            warn, error, _ = rules[table]
+            passed, severity, label = freshness_verdict(age, warn, error)
+            yield dg.AssetCheckResult(
+                asset_key=dg.AssetKey(["raw", table]),
+                check_name="freshness",
+                passed=passed,
+                severity=severity,
+                metadata={
+                    "state": label,
+                    "last_loaded_at": last.isoformat() if last else "–",
+                    "age_minutes": round(age.total_seconds() / 60, 1) if age is not None else -1,
+                    "warn_after_minutes": warn.total_seconds() / 60,
+                    "error_after_minutes": error.total_seconds() / 60,
+                },
+            )
 
     return _check
 
@@ -96,10 +113,7 @@ def _load_manifest() -> dict[str, Any]:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-freshness_checks = [
-    _freshness_check(table, warn, error, loaded_at)
-    for table, (warn, error, loaded_at) in sorted(freshness_rules(_load_manifest()).items())
-]
+freshness_checks = [_freshness_checks(freshness_rules(_load_manifest()))]
 
 
 # ── Qualité du brut ──────────────────────────────────────────────────────────
