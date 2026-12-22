@@ -74,7 +74,11 @@ services:
   # comme sous-processus de ce conteneur : c'est lui qui consomme le plus.
   dagster-code:
     <<: *dagster
-    command: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "4000", "-m", "lyon_pipelines.definitions"]
+    # d'abord libérer les runs coupés par le redémarrage (sinon ils bloquent la file)
+    command:
+      - sh
+      - -c
+      - python -m lyon_pipelines.orphans; exec dagster api grpc -h 0.0.0.0 -p 4000 -m lyon_pipelines.definitions
     healthcheck:
       test: ["CMD", "python", "-S", "-c", "import socket; socket.create_connection(('127.0.0.1', 4000), 3)"]
       interval: 60s
