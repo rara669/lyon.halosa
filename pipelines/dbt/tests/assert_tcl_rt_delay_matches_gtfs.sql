@@ -6,6 +6,9 @@
   a changé de méthode (ou d'identifiants de courses) et les retards affichés
   ne veulent plus dire la même chose.
   Horaire GTFS = midi − 12 h du jour de service + secondes GTFS (gère l'heure d'été).
+  Le jour de service est déduit de l'horaire GTFS quand le flux ne le donne pas
+  (voir stg_tcl_rt__trip_updates) : le test vérifie alors le retard à l'arrêt,
+  pas le jour lui-même (couvert par assert_tcl_rt_start_date_plausible).
 #}
 with updates as (
     select trip_id, start_date, stop_id, delay_s, expected_at

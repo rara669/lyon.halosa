@@ -84,7 +84,20 @@ models:
         data_tests: [unique, not_null]
       - name: schedule
         data_tests: [not_null]
+  - name: int_gtfs__trip_starts
+    description: >
+      Premier départ théorique de chaque course GTFS (secondes depuis « midi − 12 h » du jour de service) ;
+      sert à déduire le jour de service des courses temps réel sans start_date.
+    columns:
+      - name: trip_id
+        data_tests: [unique, not_null]
+  - name: stg_tcl_rt__trip_updates
     description: Mises à jour d'horaires GTFS-RT (bus-tracker) ; is_next_stop = retard courant de la course.
+    columns:
+      - name: start_date
+        description: >
+          Jour de service de la course : celui du flux s'il est fourni, sinon déduit de l'horaire GTFS
+          (NULL si la course est absente du GTFS).
   - name: stg_tcl_rt__vehicles
     description: Positions des véhicules GTFS-RT (bus-tracker).
   - name: stg_tcl_rt__alerts
