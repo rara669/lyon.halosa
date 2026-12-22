@@ -378,20 +378,20 @@ function ForEveryone() {
       <div className={styles.block}>
         <h3 className={styles.h3}>How it works: a data supply chain</h3>
         <p className={styles.prose}>
-          Think of it as a small supply chain, except the raw material is public information
+          Think of it as a small supply chain that carries public information
           about the city: bike-share stations, buses and trams, weather, air quality, and the
           region&apos;s electricity and fuel prices.
         </p>
         <WithTestCount>{(tests) => <PipelineDiagram tests={tests} />}</WithTestCount>
         <ol className={styles.stages}>
           <li>
-            <strong>Mine (raw ore).</strong> Every 2 to 60 minutes depending on the source,
+            <strong>Collect (raw data).</strong> Every 2 to 60 minutes depending on the source,
             small programs collect data from public sources and store each delivery exactly as
             received. If a supplier
             changes its format, nothing is lost and everything can be processed again.
           </li>
           <li>
-            <strong>Refine (clean tables).</strong> The raw material is turned into consistent
+            <strong>Clean (consistent tables).</strong> The raw data is turned into consistent
             tables: dates in the right time zone, numbers as numbers, each stop or station placed
             in its district, and a history that is kept after the raw data is cleared.
           </li>

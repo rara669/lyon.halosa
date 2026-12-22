@@ -16,15 +16,15 @@ type Stage = {
 
 const STAGES: Stage[] = [
   {
-    verb: "Mine",
-    product: "Raw ore",
+    verb: "Collect",
+    product: "Raw data",
     layer: "Bronze layer",
     band: "var(--series-1)",
     lines: ["Public data collected", "every 2 to 60 minutes,", "kept exactly as received"],
   },
   {
-    verb: "Refine",
-    product: "Clean tables",
+    verb: "Clean",
+    product: "Consistent tables",
     layer: "Silver layer",
     band: "var(--board-dim)",
     lines: ["Typed, de-duplicated,", "placed on the map,", "history kept"],
@@ -54,8 +54,8 @@ function testsLabel(tests: number | null) {
 
 function describe(tests: number | null, direction: string) {
   return (
-    `Four stages ${direction}. 1, Mine: public data is collected every 2 to 60 minutes and stored untouched as raw ore (bronze layer). ` +
-    "2, Refine: it is cleaned into consistent tables (silver layer). " +
+    `Four stages ${direction}. 1, Collect: public data is collected every 2 to 60 minutes and stored untouched (bronze layer). ` +
+    "2, Clean: it is turned into consistent tables (silver layer). " +
     `3, Inspect: ${testsLabel(tests).toLowerCase()} check every run${tests === null ? "" : " (count read from the last run)"}. ` +
     "4, Deliver: finished products, meaning live pages, analyses and a public API (gold layer)."
   );
