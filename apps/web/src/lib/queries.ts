@@ -381,28 +381,6 @@ export async function getNightlifeVenues() {
 }
 
 // ── Plateforme ────────────────────────────────────────────────────────────
-export type CatalogEntry = {
-  schema_name: string;
-  table_name: string;
-  layer: "bronze" | "silver" | "gold" | "ops";
-  category: string;
-  object_type: "table" | "vue";
-  description: string | null;
-  columns: { name: string; type: string; description: string | null }[];
-  row_count: number | null;
-  size_bytes: number | null;
-  last_loaded_at: Date | null;
-  refreshed_at: Date;
-};
-
-export async function getCatalog() {
-  return db(
-    (sql) => sql<CatalogEntry[]>`
-      select * from ops.dataset_catalog
-      order by array_position(array['bronze','silver','gold','ops'], layer), category, table_name`,
-  );
-}
-
 export type SourceFreshness = {
   table_name: string;
   category: string;

@@ -4,8 +4,8 @@
 share, weather, air quality, nightlife and energy (the regional power mix, Lyon pump prices
 against Brent crude) are collected continuously from open data, historised, tested, and
 published on
-[lyon-dashboard.halosta.fr](https://lyon-dashboard.halosta.fr): live, as history, as
-cross-source analyses and as a browsable catalogue.
+[lyon-dashboard.halosta.fr](https://lyon-dashboard.halosta.fr): live, as history
+and as cross-source analyses.
 
 ## In 60 seconds
 
@@ -128,7 +128,6 @@ stamped with the time it was collected, so a visitor sees at a glance that the d
 | `/en` | The project in English, in two minutes: one track for everyone, one for engineers |
 | `/historique` | History per domain (weather, air, Vélo'v, TCL, events) with period filters |
 | `/analyses` | Cross-source analyses: rain vs. bike use, weather vs. disruptions, the Vélo'v 1-hour forecast backtest, TCL delays by hour, nightlife by district |
-| `/catalogue` | Every table and view, by medallion layer, with columns and descriptions |
 | `/sante` | Pipeline health: source freshness, Dagster job success, last dbt run |
 | `/architecture` | How the platform works, its reliability guarantees and the public API |
 | `/api` | Open JSON API, described by an OpenAPI 3.1 spec at `/api/openapi.json` |
@@ -204,7 +203,7 @@ and product principles.
 - **End-to-end observability.** An `on-run-end` hook records every dbt model and test result
   (`ops.dbt_results`), Dagster exports its runs (`ops.pipeline_runs`), and an asset builds the
   catalogue (`ops.dataset_catalog`) from `information_schema` and the dbt manifest. The site
-  displays them (`/sante`, `/catalogue`).
+  displays them (`/sante`).
 - **Frugal by design.** In-process executor, at most 2 concurrent runs, purging of Dagster
   runs and dbt artefacts, Next.js `standalone` output, PostgreSQL tuned for a small machine.
 - **Security.** The site connects with a read-only role limited to `marts` and `ops`; no API

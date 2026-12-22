@@ -1,7 +1,7 @@
 """Observabilité et maintenance de la plateforme.
 
 - ops/dataset_catalog : une ligne par table/vue (couche, catégorie, colonnes,
-  volumétrie, fraîcheur, description dbt) → page /catalogue du site.
+  volumétrie, fraîcheur, description dbt) → page /sante et chiffres du site.
 - ops/pipeline_runs   : derniers runs Dagster → page /sante.
 - ops/purge_raw       : rétention des données brutes (le VPS a un petit disque).
 - ops/purge_dagster_runs : purge de l'historique des runs Dagster (> 14 jours).

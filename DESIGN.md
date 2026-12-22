@@ -207,7 +207,7 @@ Two materials, each with its own small palette: a Lumières-night board with amb
 ### Neutral
 - **Façade Rose** (platform): the page ground below the band, and the evening sky behind the footer skyline.
 - **Warm White** (surface): only for floating or interactive things that must lift off the platform: chart tooltips, Leaflet popups, map chips, selects, the hovered segment.
-- **Sunk Rose** (surface-sunk): the track of the segmented control, skeleton placeholders, the empty map frame, hovered catalogue rows, line badges without a colour.
+- **Sunk Rose** (surface-sunk): the track of the segmented control, skeleton placeholders, the empty map frame, line badges without a colour.
 - **Border** (border): 1px outlines of controls and the map frame.
 - **Grid** (grid): chart gridlines and the rules between table and list rows on the platform.
 - **Axis** (axis): chart baselines, the rule under a block title, the left rule of a stat column, the scrollbar thumb.
@@ -313,7 +313,7 @@ Pick the word that names the fact; add a new word rather than reusing a tone wit
 - **Station clock:** Lyon time, Condensed 700, hours and minutes amber at 1.75rem, seconds dim at 0.95rem; it ticks every second and the colon blinks on a 2s step. Nothing renders before mount (`--:--`).
 
 ### Page band
-Title in white display capitals, optional lede in dim lavender (strong in white, links in amber), then the route's board 28px below. Every route has one: Live, TCL network, Santé sources, Catalogue datasets, Analyses and Historique key readings.
+Title in white display capitals, optional lede in dim lavender (strong in white, links in amber), then the route's board 28px below. Every route has one: Live, TCL network, Santé sources, Analyses and Historique key readings.
 
 ### Skyline and footer (signature)
 An authored inline SVG (viewBox 1000×160, decorative, `aria-hidden`) that closes every page: the Fourvière hill, the basilica with its nave and four towers, the metal tower with its mast, then twenty-four narrow Vieux-Lyon houses in flap indigo. Each house has a grid of 4×7 windows: most unlit in row-rule at 70% opacity, a fixed few lit in lumignon amber (positions are hard-coded, so server and client render the same). It stands on the rose platform as a silhouette against the evening, directly above the night footer band, where the project line is set in white condensed capitals, prose in dim lavender, sources in column-head lavender, and links turn amber on hover.
@@ -333,7 +333,7 @@ A condensed-caps label, then a sunk-rose track (4px radius, 1px border, 3px inse
 A 1.55rem-tall chip at least 2.4rem wide, 3px corners, Condensed 700 0.95rem, filled with the line's official TCL colour and white or night-ink text by luminance; sunk rose when the colour is unknown.
 
 ### Tables and lists on the platform
-Condensed-caps column heads in ink-muted on a 1px axis rule, rows separated by 1px grid rules, last row unruled, numbers and times right-aligned. Every chart offers a "Voir les données" table beneath it. Expandable lists (the Catalogue datasets) follow the same grammar unboxed: each row a disclosure with a drawn chevron that turns on opening, a mono identifier, a condensed-caps sunk-rose tag, and a sunk-rose wash on hover.
+Condensed-caps column heads in ink-muted on a 1px axis rule, rows separated by 1px grid rules, last row unruled, numbers and times right-aligned. Every chart offers a "Voir les données" table beneath it.
 
 ### Charts
 Hand-built SVG. Gridlines in grid, baseline in axis, ticks 11px ink-muted tabular. Lines 2px with round joins; dots ringed in surface. Horizontal bars 16px high with 2px gaps between stacked segments. Legends only from two series up; series colours in fixed order.

@@ -22,7 +22,6 @@ const PAGES: Entry[] = [
   { path: "/historique/evenements", changeFrequency: "daily", priority: 0.5 },
   { path: "/analyses", changeFrequency: "daily", priority: 0.8 },
   { path: "/analyses/jours-speciaux", changeFrequency: "daily", priority: 0.6 },
-  { path: "/catalogue", changeFrequency: "daily", priority: 0.7 },
   { path: "/sante", changeFrequency: "hourly", priority: 0.7 },
   { path: "/architecture", changeFrequency: "daily", priority: 0.8 },
 ];

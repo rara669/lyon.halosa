@@ -12,7 +12,6 @@ const NAV = [
   { href: "/energie", label: "Énergie" },
   { href: "/historique", label: "Historique" },
   { href: "/analyses", label: "Analyses" },
-  { href: "/catalogue", label: "Catalogue" },
   { href: "/sante", label: "Santé" },
   { href: "/architecture", label: "Architecture" },
   { href: "/en", label: "EN", lang: "en", title: "Lyon Data in English, in two minutes" },

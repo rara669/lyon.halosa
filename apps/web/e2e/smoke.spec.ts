@@ -18,7 +18,6 @@ const PAGES = [
   { path: "/historique/evenements", heading: "L'agenda lyonnais en chiffres" },
   { path: "/analyses", heading: "Croiser les sources pour comprendre la ville" },
   { path: "/analyses/jours-speciaux", heading: "Quand la ville sort de ses habitudes" },
-  { path: "/catalogue", heading: "Où sont stockées les données" },
   { path: "/sante", heading: "Santé des pipelines" },
   { path: "/architecture", heading: "Architecture de la plateforme" },
   { path: "/en", heading: "Lyon Data, in two minutes" },

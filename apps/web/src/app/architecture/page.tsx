@@ -113,7 +113,6 @@ export default function ArchitecturePage() {
           </ol>
           <p className={styles.links}>
             <a href="/dbt-docs">Documentation dbt complète (lignage, colonnes, tests)</a> ·{" "}
-            <Link href="/catalogue">Catalogue des jeux de données</Link> ·{" "}
             <Link href="/sante">Santé des pipelines</Link>
           </p>
         </Card>
@@ -194,7 +193,6 @@ async function PlatformBoard() {
       value: stats.first_ingested_at ? fmtDate(stats.first_ingested_at) : "––",
       detail: `${stats.n_datasets} tables et vues dans la base`,
       state: { tone: "ok", label: "Conservé" },
-      href: "/catalogue",
     },
     {
       key: "runs",

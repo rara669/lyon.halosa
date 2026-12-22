@@ -67,7 +67,6 @@ export default function Home() {
             </ol>
             <p className={styles.links}>
               <Link href="/sante">Santé des pipelines</Link>
-              <Link href="/catalogue">Catalogue des données</Link>
               <Link href="/architecture">Architecture</Link>
             </p>
           </Card>

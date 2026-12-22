@@ -481,7 +481,7 @@ const FLOW = [
   {
     step: "Serving",
     tool: "Next.js 16",
-    items: ["read-only role on marts + ops", "live, history, analyses", "OpenAPI 3.1 JSON API", "health + catalogue pages"],
+    items: ["read-only role on marts + ops", "live, history, analyses", "OpenAPI 3.1 JSON API", "health page"],
   },
 ];
 
@@ -671,9 +671,6 @@ function ForEngineers() {
           </li>
           <li>
             <Link href="/sante">Pipeline health</Link>: source freshness, Dagster jobs, last dbt run
-          </li>
-          <li>
-            <Link href="/catalogue">Data catalogue</Link>: every table and view by layer, with columns
           </li>
           <li>
             <Link href="/architecture#api">Public API</Link>: endpoints, described by{" "}
